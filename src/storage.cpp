@@ -7,6 +7,9 @@
 #include <QFileInfo>
 #include <QImage>
 #include <QImageReader>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QPainter>
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QSet>
@@ -95,6 +98,10 @@ QStringList Storage::listJournals() const {
 }
 
 bool Storage::createJournal(const QString &name, QString *error) const {
+    return createJournal(name, {}, error);
+}
+
+bool Storage::createJournal(const QString &name, const QString &icon, QString *error) const {
     const QString clean = sanitizeJournalName(name);
     if (clean.isEmpty()) {
         if (error) *error = QObject::tr("Journal name cannot be empty.");
@@ -105,7 +112,44 @@ bool Storage::createJournal(const QString &name, QString *error) const {
         if (error) *error = QObject::tr("Could not create journal folder: %1").arg(m_rootDir + "/" + clean);
         return false;
     }
+    if (!icon.trimmed().isEmpty())
+        setJournalIcon(clean, icon.trimmed());
     return true;
+}
+
+QString Storage::journalIcon(const QString &journal) const {
+    const QString clean = sanitizeJournalName(journal);
+    if (clean.isEmpty())
+        return QStringLiteral("📓");
+    QFile file(m_rootDir + "/" + clean + "/.journal.json");
+    if (file.open(QIODevice::ReadOnly)) {
+        const QString icon = QJsonDocument::fromJson(file.readAll()).object().value("icon").toString().trimmed();
+        if (!icon.isEmpty())
+            return icon;
+    }
+    return QStringLiteral("📓");
+}
+
+bool Storage::setJournalIcon(const QString &journal, const QString &icon, QString *error) const {
+    const QString clean = sanitizeJournalName(journal);
+    if (clean.isEmpty()) {
+        if (error) *error = QObject::tr("Journal name cannot be empty.");
+        return false;
+    }
+    QDir root(m_rootDir);
+    if (!root.mkpath(clean)) {
+        if (error) *error = QObject::tr("Could not access journal folder.");
+        return false;
+    }
+    QJsonObject obj;
+    const QString metaPath = m_rootDir + "/" + clean + "/.journal.json";
+    QFile existing(metaPath);
+    if (existing.open(QIODevice::ReadOnly))
+        obj = QJsonDocument::fromJson(existing.readAll()).object();
+
+    const QString trimmed = icon.trimmed();
+    obj.insert("icon", trimmed.isEmpty() ? QStringLiteral("📓") : trimmed);
+    return writeAtomic(metaPath, QJsonDocument(obj).toJson(QJsonDocument::Compact), error);
 }
 
 bool Storage::ensureDefaultJournal() const {
@@ -525,6 +569,24 @@ QString Storage::attachCompressedImage(JournalEntry &entry, const QString &sourc
         if (error) *error = QObject::tr("Could not read image: %1").arg(reader.errorString());
         return {};
     }
+    return attachCompressedQImage(entry, image, QFileInfo(sourcePath).completeBaseName(), maxDimension, jpegQuality, error);
+}
+
+QString Storage::attachCompressedQImage(JournalEntry &entry, const QImage &inputImage, const QString &nameHint,
+                                        int maxDimension, int jpegQuality, QString *error) const {
+    if (inputImage.isNull()) {
+        if (error) *error = QObject::tr("Clipboard image is empty or unreadable.");
+        return {};
+    }
+
+    QImage image = inputImage;
+    if (image.hasAlphaChannel()) {
+        QImage rgb(image.size(), QImage::Format_RGB32);
+        rgb.fill(Qt::white);
+        QPainter p(&rgb);
+        p.drawImage(0, 0, image);
+        image = rgb;
+    }
 
     if (maxDimension > 0 && (image.width() > maxDimension || image.height() > maxDimension)) {
         image = image.scaled(maxDimension, maxDimension, Qt::KeepAspectRatio, Qt::SmoothTransformation);
@@ -538,7 +600,7 @@ QString Storage::attachCompressedImage(JournalEntry &entry, const QString &sourc
     }
 
     const QString stamp = QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss");
-    const QString base = stamp + "-" + sanitizeFileBase(QFileInfo(sourcePath).completeBaseName());
+    const QString base = stamp + "-" + sanitizeFileBase(nameHint);
     const QString fileName = uniqueAssetFileName(assetsDir, base, QStringLiteral("jpg"));
     const QString destPath = assetsDir + "/" + fileName;
 

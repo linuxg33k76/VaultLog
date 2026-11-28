@@ -15,6 +15,7 @@
 #include "storage.h"
 #include "theme.h"
 #include "translator.h"
+#include "weatherlocation.h"
 
 class MyJournalTests : public QObject {
     Q_OBJECT
@@ -375,6 +376,85 @@ private slots:
         const QImage tile = MapTileProvider::fallbackGridTile(3, 1, 2);
         QCOMPARE(tile.width(), 256);
         QCOMPARE(tile.height(), 256);
+    }
+
+    void temperatureUnitConvertsBetweenCelsiusAndFahrenheit()
+    {
+        QCOMPARE(WeatherLocation::formatWeather(0, 20.0, "C"), QString("☀️ Clear, 20.0°C"));
+        QCOMPARE(WeatherLocation::formatWeather(0, 20.0, "F"), QString("☀️ Clear, 68.0°F"));
+        QCOMPARE(WeatherLocation::convertWeatherDisplay("☀️ Clear, 20.0°C", 20.0, "F"), QString("☀️ Clear, 68.0°F"));
+        QCOMPARE(WeatherLocation::convertWeatherDisplay("☀️ Clear, 68.0°F", std::numeric_limits<double>::quiet_NaN(), "C"),
+                 QString("☀️ Clear, 20.0°C"));
+
+        QTemporaryDir dataDir;
+        QTemporaryDir themeDir;
+        Theme theme(themeDir.path());
+        Backend backend(&theme, nullptr, "MyJournalTests", QUuid::createUuid().toString(QUuid::Id128));
+        backend.setAutoFetchWeather(false);
+        backend.setDataRoot(dataDir.path());
+        backend.newEntry();
+        backend.updateWeather("☀️ Clear, 0.0°C");
+        QCOMPARE(backend.selectedWeather(), QString("☀️ Clear, 0.0°C"));
+        backend.setTemperatureUnit("F");
+        QCOMPARE(backend.selectedWeather(), QString("☀️ Clear, 32.0°F"));
+    }
+
+    void journalIconsPersistForNewAndExistingJournals()
+    {
+        QTemporaryDir dataDir;
+        QTemporaryDir themeDir;
+        Theme theme(themeDir.path());
+        Backend backend(&theme, nullptr, "MyJournalTests", QUuid::createUuid().toString(QUuid::Id128));
+        backend.setAutoFetchWeather(false);
+        backend.setDataRoot(dataDir.path());
+
+        QVERIFY(backend.createJournal("Gratitude", "🙏"));
+        QCOMPARE(backend.journalIcons().value("Gratitude").toString(), QString("🙏"));
+
+        QVERIFY(backend.setJournalIcon("Personal", "🌿"));
+        QCOMPARE(backend.journalIcons().value("Personal").toString(), QString("🌿"));
+        QCOMPARE(Storage(dataDir.path()).journalIcon("Personal"), QString("🌿"));
+    }
+
+    void favoriteLocationsSaveAndApply()
+    {
+        QTemporaryDir dataDir;
+        QTemporaryDir themeDir;
+        Theme theme(themeDir.path());
+        Backend backend(&theme, nullptr, "MyJournalTests", QUuid::createUuid().toString(QUuid::Id128));
+        backend.setAutoFetchWeather(false);
+        backend.setDataRoot(dataDir.path());
+        backend.newEntry();
+
+        backend.addFavoriteLocation("Home Base", 40.015, -105.2705);
+        QCOMPARE(backend.favoriteLocations().size(), 1);
+        backend.applyFavoriteLocation(0);
+        QCOMPARE(backend.selectedLocation(), QString("Home Base"));
+        QVERIFY(qAbs(backend.selectedLatitude() - 40.015) < 0.001);
+
+        backend.removeFavoriteLocation(0);
+        QCOMPARE(backend.favoriteLocations().size(), 0);
+    }
+
+    void pastedImageAttachesIntoAssetsAndBodyAtCursor()
+    {
+        QTemporaryDir dataDir;
+        QTemporaryDir themeDir;
+        Theme theme(themeDir.path());
+        Backend backend(&theme, nullptr, "MyJournalTests", QUuid::createUuid().toString(QUuid::Id128));
+        backend.setAutoFetchWeather(false);
+        backend.setDataRoot(dataDir.path());
+        backend.newEntry();
+        backend.updateBody("Hello world");
+
+        QImage clipImg(600, 400, QImage::Format_ARGB32);
+        clipImg.fill(QColor(120, 180, 220, 200));
+
+        QVERIFY(backend.attachQImage(clipImg, 5, "clip-shot"));
+        QVERIFY(backend.selectedBody().startsWith("Hello\n![clip-shot](Assets/"));
+        QVERIFY(backend.selectedBody().trimmed().endsWith(" world"));
+        QCOMPARE(backend.selectedAssets().size(), 1);
+        QVERIFY(backend.selectedAssets().first().toMap().value("exists").toBool());
     }
 
 private:

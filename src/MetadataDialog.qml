@@ -100,6 +100,70 @@ Dialog {
                 enabled: !backend.isBusy
                 onClicked: backend.detectLocationForEntry()
             }
+
+            Button {
+                text: qsTr("★ Favorite")
+                enabled: dialog.locationText.trim().length > 0
+                onClicked: backend.addFavoriteLocation(dialog.locationText, dialog.latVal, dialog.lonVal)
+            }
+        }
+
+        // Favorite locations quick select
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 4
+            visible: backend.favoriteLocations.length > 0
+
+            Label {
+                text: qsTr("Favorites (click to apply):")
+                color: theme.muted
+                font.pixelSize: 11
+            }
+
+            Flow {
+                Layout.fillWidth: true
+                spacing: 6
+
+                Repeater {
+                    model: backend.favoriteLocations
+                    delegate: Rectangle {
+                        required property int index
+                        required property var modelData
+                        width: favRow.implicitWidth + 14
+                        height: 26
+                        radius: Math.min(4, Math.max(theme.radius, 2))
+                        color: theme.surfaceElevated
+                        border.color: theme.border
+                        border.width: 1
+
+                        RowLayout {
+                            id: favRow
+                            anchors.centerIn: parent
+                            spacing: 6
+                            Text {
+                                text: "★ " + modelData.label
+                                color: theme.foreground
+                                font.pixelSize: 11
+                                TapHandler {
+                                    onTapped: {
+                                        dialog.locationText = modelData.label;
+                                        dialog.latVal = modelData.latitude;
+                                        dialog.lonVal = modelData.longitude;
+                                        locationField.text = modelData.label;
+                                        backend.applyFavoriteLocation(index);
+                                    }
+                                }
+                            }
+                            Text {
+                                text: "×"
+                                color: theme.muted
+                                font.pixelSize: 12
+                                TapHandler { onTapped: backend.removeFavoriteLocation(index) }
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         RowLayout {

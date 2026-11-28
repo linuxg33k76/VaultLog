@@ -6,8 +6,10 @@
 #include <QJsonObject>
 #include <QNetworkReply>
 #include <QNetworkRequest>
+#include <QRegularExpression>
 #include <QUrl>
 #include <QUrlQuery>
+#include <cmath>
 
 WeatherLocation::WeatherLocation(QObject *parent) : QObject(parent) {}
 
@@ -167,11 +169,49 @@ void WeatherLocation::fetchWeather(double latitude, double longitude, const QDat
             return;
         }
 
-        const QString desc = QString("%1 %2, %3°C")
-                                 .arg(emojiForWmoCode(code), describeWmoCode(code))
-                                 .arg(QString::number(tempC, 'f', 1));
+        const QString desc = formatWeather(code, tempC, QStringLiteral("C"));
         emit weatherFetched(desc, tempC, code);
     });
+}
+
+QString WeatherLocation::formatTemperature(double tempC, const QString &unit) {
+    if (unit.compare("F", Qt::CaseInsensitive) == 0) {
+        const double tempF = tempC * 9.0 / 5.0 + 32.0;
+        return QString("%1°F").arg(QString::number(tempF, 'f', 1));
+    }
+    return QString("%1°C").arg(QString::number(tempC, 'f', 1));
+}
+
+QString WeatherLocation::formatWeather(int code, double tempC, const QString &unit) {
+    return QString("%1 %2, %3")
+        .arg(emojiForWmoCode(code), describeWmoCode(code), formatTemperature(tempC, unit));
+}
+
+QString WeatherLocation::convertWeatherDisplay(const QString &weatherText, double tempC, const QString &unit) {
+    if (weatherText.isEmpty())
+        return {};
+    const bool wantF = (unit.compare("F", Qt::CaseInsensitive) == 0);
+    if (!std::isnan(tempC)) {
+        static const QRegularExpression tempRe(R"re(-?\d+(?:\.\d+)?\s*°\s*[CFcf])re");
+        if (tempRe.match(weatherText).hasMatch()) {
+            QString out = weatherText;
+            out.replace(tempRe, formatTemperature(tempC, unit));
+            return out;
+        }
+    }
+    static const QRegularExpression anyTempRe(R"re((-?\d+(?:\.\d+)?)\s*°\s*([CFcf]))re");
+    const auto m = anyTempRe.match(weatherText);
+    if (m.hasMatch()) {
+        const double val = m.captured(1).toDouble();
+        const bool isF = m.captured(2).toUpper() == "F";
+        if (isF == wantF)
+            return weatherText;
+        const double c = isF ? (val - 32.0) * 5.0 / 9.0 : val;
+        QString out = weatherText;
+        out.replace(m.capturedStart(), m.capturedLength(), formatTemperature(c, unit));
+        return out;
+    }
+    return weatherText;
 }
 
 QString WeatherLocation::describeWmoCode(int code) {

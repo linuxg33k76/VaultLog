@@ -155,6 +155,34 @@ Dialog {
                 }
             }
 
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 12
+
+                Label {
+                    text: qsTr("Temperature unit:")
+                    color: theme.muted
+                    font.pixelSize: 12
+                    Layout.preferredWidth: 170
+                }
+
+                Button {
+                    text: "°C (Celsius)"
+                    highlighted: backend.temperatureUnit === "C"
+                    flat: backend.temperatureUnit !== "C"
+                    font.pixelSize: 11
+                    onClicked: backend.temperatureUnit = "C"
+                }
+
+                Button {
+                    text: "°F (Fahrenheit)"
+                    highlighted: backend.temperatureUnit === "F"
+                    flat: backend.temperatureUnit !== "F"
+                    font.pixelSize: 11
+                    onClicked: backend.temperatureUnit = "F"
+                }
+            }
+
             Switch {
                 text: qsTr("Auto-detect location & weather on new entries")
                 checked: backend.autoFetchWeather

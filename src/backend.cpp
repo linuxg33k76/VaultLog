@@ -3,10 +3,17 @@
 #include "moonphase.h"
 #include "pdfexporter.h"
 
+#include <QClipboard>
 #include <QDesktopServices>
 #include <QDir>
 #include <QFileInfo>
+#include <QGuiApplication>
 #include <QHash>
+#include <QImage>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QMimeData>
 #include <QRegularExpression>
 #include <QUrl>
 #include <QVariantMap>
@@ -23,10 +30,13 @@ Backend::Backend(Theme *theme, FilePicker *filePicker, const QString &settingsOr
     m_activeJournal = m_settings.value("ui/activeJournal").toString();
     m_maxImageDimension = m_settings.value("media/maxImageDimension", 1920).toInt();
     m_jpegQuality = m_settings.value("media/jpegQuality", 82).toInt();
+    m_temperatureUnit = m_settings.value("weather/unit", "C").toString().toUpper() == "F"
+                            ? QStringLiteral("F") : QStringLiteral("C");
     m_autoFetchWeather = m_settings.value("weather/autoFetch", true).toBool();
     m_reminderEnabled = m_settings.value("notifications/enabled", false).toBool();
     m_reminderTime = m_settings.value("notifications/time", "20:00").toString();
     m_rcloneRemote = m_settings.value("cloud/rcloneRemote").toString();
+    loadFavorites();
     m_defaultLocation = m_settings.value("location/defaultName").toString();
     if (m_settings.contains("location/defaultLat"))
         m_defaultLatitude = m_settings.value("location/defaultLat").toDouble();
@@ -74,9 +84,10 @@ Backend::Backend(Theme *theme, FilePicker *filePicker, const QString &settingsOr
     });
 
     connect(&m_weather, &WeatherLocation::weatherFetched, this,
-            [this](const QString &desc, double tempC, int code) {
+            [this](const QString &, double tempC, int code) {
+        const QString formatted = WeatherLocation::formatWeather(code, tempC, m_temperatureUnit);
         if (m_hasSelection && (m_pendingWeatherEntryId.isEmpty() || m_pendingWeatherEntryId == m_current.id)) {
-            m_current.weather = desc;
+            m_current.weather = formatted;
             m_current.temperatureC = tempC;
             m_current.weatherCode = code;
             emit selectionChanged();
@@ -84,7 +95,7 @@ Backend::Backend(Theme *theme, FilePicker *filePicker, const QString &settingsOr
             scheduleAutosave();
         }
         m_pendingWeatherEntryId.clear();
-        setStatus(tr("Weather updated: %1").arg(desc));
+        setStatus(tr("Weather updated: %1").arg(formatted));
     });
 
     connect(&m_weather, &WeatherLocation::errorOccurred, this, [this](const QString &msg) {
@@ -157,6 +168,9 @@ void Backend::setQuickFilter(const QString &filter) {
 
 void Backend::reload() {
     m_journals = m_storage.listJournals();
+    m_journalIcons.clear();
+    for (const QString &j : m_journals)
+        m_journalIcons.insert(j, m_storage.journalIcon(j));
     if (!m_activeJournal.isEmpty() && !m_journals.contains(m_activeJournal))
         m_activeJournal.clear();
 
@@ -254,7 +268,7 @@ void Backend::rebuildFilteredEntries() {
             pin.insert("journal", e.journal);
             pin.insert("dateText", e.dateTime.toString("yyyy-MM-dd HH:mm"));
             pin.insert("location", e.location);
-            pin.insert("weather", e.weather);
+            pin.insert("weather", WeatherLocation::convertWeatherDisplay(e.weather, e.temperatureC, m_temperatureUnit));
             pin.insert("moonEmoji", e.moonEmoji);
             pin.insert("latitude", e.latitude);
             pin.insert("longitude", e.longitude);
@@ -304,7 +318,7 @@ void Backend::rebuildFilteredEntries() {
         map.insert("dateGroup", e.dateTime.toString("MMMM yyyy"));
         map.insert("moonEmoji", e.moonEmoji);
         map.insert("moonPhase", e.moonPhase);
-        map.insert("weather", e.weather);
+        map.insert("weather", WeatherLocation::convertWeatherDisplay(e.weather, e.temperatureC, m_temperatureUnit));
         map.insert("location", e.location);
         map.insert("tags", e.tags);
         map.insert("hasAssets", !e.assets.isEmpty());
@@ -517,9 +531,9 @@ bool Backend::deleteCurrentEntry() {
     return true;
 }
 
-bool Backend::createJournal(const QString &name) {
+bool Backend::createJournal(const QString &name, const QString &icon) {
     QString err;
-    if (!m_storage.createJournal(name, &err)) {
+    if (!m_storage.createJournal(name, icon, &err)) {
         setStatus(err);
         return false;
     }
@@ -527,6 +541,17 @@ bool Backend::createJournal(const QString &name) {
     reload();
     setActiveJournal(clean);
     setStatus(tr("Created journal \"%1\"").arg(clean));
+    return true;
+}
+
+bool Backend::setJournalIcon(const QString &journal, const QString &icon) {
+    QString err;
+    if (!m_storage.setJournalIcon(journal, icon, &err)) {
+        setStatus(err);
+        return false;
+    }
+    reload();
+    setStatus(tr("Updated icon for \"%1\"").arg(journal));
     return true;
 }
 
@@ -577,7 +602,7 @@ void Backend::attachPdfDialog() {
         });
 }
 
-bool Backend::attachFileFromPath(const QString &path) {
+bool Backend::attachFileFromPath(const QString &path, int cursorPosition) {
     if (!m_hasSelection)
         return false;
 
@@ -600,8 +625,7 @@ bool Backend::attachFileFromPath(const QString &path) {
             return false;
         }
         const QString snippet = QString("\n[%1](%2)\n").arg(fi.fileName(), rel);
-        m_current.body += snippet;
-        emit insertMarkdownSnippet(snippet);
+        insertSnippetIntoBody(snippet, cursorPosition);
         saveCurrentEntry();
         setStatus(tr("Attached PDF to Assets."));
         return true;
@@ -617,13 +641,81 @@ bool Backend::attachFileFromPath(const QString &path) {
     const QString absDest = QFileInfo(m_current.filePath).dir().filePath(rel);
     const qint64 afterBytes = QFileInfo(absDest).size();
     const QString snippet = QString("\n![%1](%2)\n").arg(fi.completeBaseName(), rel);
-    m_current.body += snippet;
-    emit insertMarkdownSnippet(snippet);
+    insertSnippetIntoBody(snippet, cursorPosition);
     saveCurrentEntry();
     setStatus(tr("Compressed image (%1 KB -> %2 KB) into Assets.")
                   .arg(std::max<qint64>(1, beforeBytes / 1024))
                   .arg(std::max<qint64>(1, afterBytes / 1024)));
     return true;
+}
+
+bool Backend::attachQImage(const QImage &image, int cursorPosition, const QString &nameHint) {
+    if (!m_hasSelection || image.isNull())
+        return false;
+
+    QString err;
+    const QString rel = m_storage.attachCompressedQImage(
+        m_current, image, nameHint, m_maxImageDimension, m_jpegQuality, &err);
+    if (rel.isEmpty()) {
+        setStatus(err);
+        return false;
+    }
+
+    const QString absDest = QFileInfo(m_current.filePath).dir().filePath(rel);
+    const qint64 afterBytes = QFileInfo(absDest).size();
+    const QString snippet = QString("\n![%1](%2)\n").arg(nameHint, rel);
+    insertSnippetIntoBody(snippet, cursorPosition);
+    saveCurrentEntry();
+    setStatus(tr("Pasted image (%1 KB) into Assets.").arg(std::max<qint64>(1, afterBytes / 1024)));
+    return true;
+}
+
+bool Backend::pasteFromClipboard(int cursorPosition) {
+    if (!m_hasSelection)
+        return false;
+
+    const QClipboard *cb = QGuiApplication::clipboard();
+    if (!cb)
+        return false;
+
+    const QMimeData *mime = cb->mimeData();
+    if (!mime)
+        return false;
+
+    if (mime->hasImage()) {
+        QImage img = qvariant_cast<QImage>(mime->imageData());
+        if (img.isNull())
+            img = cb->image();
+        if (!img.isNull())
+            return attachQImage(img, cursorPosition, QStringLiteral("pasted-image"));
+    }
+
+    if (mime->hasUrls()) {
+        bool attachedAny = false;
+        for (const QUrl &url : mime->urls()) {
+            if (!url.isLocalFile())
+                continue;
+            const QString local = url.toLocalFile();
+            const QString ext = QFileInfo(local).suffix().toLower();
+            if (ext == "png" || ext == "jpg" || ext == "jpeg" || ext == "webp" || ext == "gif" || ext == "pdf") {
+                if (attachFileFromPath(local, cursorPosition))
+                    attachedAny = true;
+            }
+        }
+        if (attachedAny)
+            return true;
+    }
+
+    return false;
+}
+
+void Backend::insertSnippetIntoBody(const QString &snippet, int cursorPosition) {
+    if (cursorPosition >= 0 && cursorPosition <= m_current.body.size())
+        m_current.body.insert(cursorPosition, snippet);
+    else
+        m_current.body += snippet;
+    emit selectionChanged();
+    emit insertMarkdownSnippet(snippet);
 }
 
 void Backend::openAsset(const QString &relativeAssetPath) {
@@ -641,6 +733,97 @@ void Backend::detectLocationForEntry() {
 
 void Backend::searchLocations(const QString &query) {
     m_weather.searchLocations(query);
+}
+
+void Backend::addFavoriteLocation(const QString &label, double latitude, double longitude) {
+    const QString clean = label.trimmed();
+    if (clean.isEmpty())
+        return;
+
+    for (const QVariant &v : m_favoriteLocations) {
+        const QVariantMap m = v.toMap();
+        if (m.value("label").toString().compare(clean, Qt::CaseInsensitive) == 0) {
+            setStatus(tr("\"%1\" is already in favorites.").arg(clean));
+            return;
+        }
+    }
+
+    QVariantMap entry;
+    entry.insert("label", clean);
+    entry.insert("latitude", latitude);
+    entry.insert("longitude", longitude);
+    m_favoriteLocations.append(entry);
+    saveFavorites();
+    emit settingsChanged();
+    setStatus(tr("Saved \"%1\" to favorite locations.").arg(clean));
+}
+
+void Backend::removeFavoriteLocation(int index) {
+    if (index < 0 || index >= m_favoriteLocations.size())
+        return;
+    m_favoriteLocations.removeAt(index);
+    saveFavorites();
+    emit settingsChanged();
+}
+
+void Backend::applyFavoriteLocation(int index) {
+    if (index < 0 || index >= m_favoriteLocations.size())
+        return;
+    const QVariantMap fav = m_favoriteLocations.at(index).toMap();
+    const QString label = fav.value("label").toString();
+    const double lat = fav.contains("latitude") && !fav.value("latitude").isNull()
+                           ? fav.value("latitude").toDouble()
+                           : std::numeric_limits<double>::quiet_NaN();
+    const double lon = fav.contains("longitude") && !fav.value("longitude").isNull()
+                           ? fav.value("longitude").toDouble()
+                           : std::numeric_limits<double>::quiet_NaN();
+
+    if (m_hasSelection) {
+        updateLocation(label, lat, lon);
+        if (m_autoFetchWeather && !std::isnan(lat) && !std::isnan(lon))
+            fetchWeatherForEntry();
+        setStatus(tr("Location set to %1").arg(label));
+    }
+}
+
+void Backend::loadFavorites() {
+    m_favoriteLocations.clear();
+    const QByteArray raw = m_settings.value("location/favoritesJson").toByteArray();
+    if (raw.isEmpty())
+        return;
+    const QJsonArray arr = QJsonDocument::fromJson(raw).array();
+    for (const QJsonValue &v : arr) {
+        const QJsonObject obj = v.toObject();
+        QVariantMap map;
+        map.insert("label", obj.value("label").toString());
+        if (obj.contains("latitude") && obj.value("latitude").isDouble())
+            map.insert("latitude", obj.value("latitude").toDouble());
+        else
+            map.insert("latitude", std::numeric_limits<double>::quiet_NaN());
+        if (obj.contains("longitude") && obj.value("longitude").isDouble())
+            map.insert("longitude", obj.value("longitude").toDouble());
+        else
+            map.insert("longitude", std::numeric_limits<double>::quiet_NaN());
+        if (!map.value("label").toString().isEmpty())
+            m_favoriteLocations.append(map);
+    }
+}
+
+void Backend::saveFavorites() {
+    QJsonArray arr;
+    for (const QVariant &v : m_favoriteLocations) {
+        const QVariantMap m = v.toMap();
+        QJsonObject obj;
+        obj.insert("label", m.value("label").toString());
+        const double lat = m.value("latitude").toDouble();
+        const double lon = m.value("longitude").toDouble();
+        if (!std::isnan(lat) && !std::isnan(lon)) {
+            obj.insert("latitude", lat);
+            obj.insert("longitude", lon);
+        }
+        arr.append(obj);
+    }
+    m_settings.setValue("location/favoritesJson", QJsonDocument(arr).toJson(QJsonDocument::Compact));
 }
 
 void Backend::fetchWeatherForEntry() {
@@ -823,6 +1006,10 @@ bool Backend::exportPdfPath(const QString &journalFilter, const QString &scopeMo
     return true;
 }
 
+QString Backend::selectedWeather() const {
+    return WeatherLocation::convertWeatherDisplay(m_current.weather, m_current.temperatureC, m_temperatureUnit);
+}
+
 QString Backend::selectedPreviewMarkdown() const {
     if (!m_hasSelection)
         return {};
@@ -883,6 +1070,17 @@ void Backend::setJpegQuality(int quality) {
     m_jpegQuality = clamped;
     m_settings.setValue("media/jpegQuality", m_jpegQuality);
     emit settingsChanged();
+}
+
+void Backend::setTemperatureUnit(const QString &unit) {
+    const QString normalized = (unit.trimmed().toUpper() == "F") ? QStringLiteral("F") : QStringLiteral("C");
+    if (normalized == m_temperatureUnit)
+        return;
+    m_temperatureUnit = normalized;
+    m_settings.setValue("weather/unit", m_temperatureUnit);
+    emit settingsChanged();
+    emit selectionChanged();
+    rebuildFilteredEntries();
 }
 
 void Backend::setAutoFetchWeather(bool enabled) {

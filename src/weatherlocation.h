@@ -20,6 +20,9 @@ public:
 
     static QString describeWmoCode(int code);
     static QString emojiForWmoCode(int code);
+    static QString formatTemperature(double tempC, const QString &unit);
+    static QString formatWeather(int code, double tempC, const QString &unit);
+    static QString convertWeatherDisplay(const QString &weatherText, double tempC, const QString &unit);
 
 signals:
     void busyChanged();

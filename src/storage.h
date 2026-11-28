@@ -16,6 +16,9 @@ public:
 
     QStringList listJournals() const;
     bool createJournal(const QString &name, QString *error = nullptr) const;
+    bool createJournal(const QString &name, const QString &icon, QString *error = nullptr) const;
+    QString journalIcon(const QString &journal) const;
+    bool setJournalIcon(const QString &journal, const QString &icon, QString *error = nullptr) const;
     bool ensureDefaultJournal() const;
 
     QList<JournalEntry> loadAllEntries(const QString &journalFilter = {}) const;
@@ -31,6 +34,10 @@ public:
     QString attachCompressedImage(JournalEntry &entry, const QString &sourcePath,
                                   int maxDimension = 1920, int jpegQuality = 82,
                                   QString *error = nullptr) const;
+    QString attachCompressedQImage(JournalEntry &entry, const QImage &image,
+                                   const QString &nameHint = QStringLiteral("pasted-image"),
+                                   int maxDimension = 1920, int jpegQuality = 82,
+                                   QString *error = nullptr) const;
 
     // Copies a PDF into <Journal>/<YYYY>/<MM>/Assets/ and returns "Assets/<name>.pdf".
     QString attachPdf(JournalEntry &entry, const QString &sourcePath, QString *error = nullptr) const;

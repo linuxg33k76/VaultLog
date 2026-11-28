@@ -28,6 +28,7 @@ class Backend : public QObject {
     Q_PROPERTY(QVariantList journalEntriesChronological READ journalEntriesChronological NOTIFY libraryChanged)
     Q_PROPERTY(QVariantList allTags READ allTags NOTIFY libraryChanged)
     Q_PROPERTY(QVariantMap journalCounts READ journalCounts NOTIFY libraryChanged)
+    Q_PROPERTY(QVariantMap journalIcons READ journalIcons NOTIFY libraryChanged)
 
     // Streaks
     Q_PROPERTY(int currentStreak READ currentStreak NOTIFY libraryChanged)
@@ -62,10 +63,12 @@ class Backend : public QObject {
     // Preferences & services
     Q_PROPERTY(int maxImageDimension READ maxImageDimension WRITE setMaxImageDimension NOTIFY settingsChanged)
     Q_PROPERTY(int jpegQuality READ jpegQuality WRITE setJpegQuality NOTIFY settingsChanged)
+    Q_PROPERTY(QString temperatureUnit READ temperatureUnit WRITE setTemperatureUnit NOTIFY settingsChanged)
     Q_PROPERTY(bool autoFetchWeather READ autoFetchWeather WRITE setAutoFetchWeather NOTIFY settingsChanged)
     Q_PROPERTY(bool reminderEnabled READ reminderEnabled WRITE setReminderEnabled NOTIFY settingsChanged)
     Q_PROPERTY(QString reminderTime READ reminderTime WRITE setReminderTime NOTIFY settingsChanged)
     Q_PROPERTY(QString rcloneRemote READ rcloneRemote WRITE setRcloneRemote NOTIFY settingsChanged)
+    Q_PROPERTY(QVariantList favoriteLocations READ favoriteLocations NOTIFY settingsChanged)
     Q_PROPERTY(QString statusMessage READ statusMessage NOTIFY statusChanged)
     Q_PROPERTY(QString importExportMessage READ importExportMessage NOTIFY importExportMessageChanged)
     Q_PROPERTY(bool isBusy READ isBusy NOTIFY busyChanged)
@@ -100,6 +103,7 @@ public:
     QVariantList journalEntriesChronological() const { return m_chronologicalEntries; }
     QVariantList allTags() const { return m_allTags; }
     QVariantMap journalCounts() const { return m_journalCounts; }
+    QVariantMap journalIcons() const { return m_journalIcons; }
 
     int currentStreak() const { return m_streaks.currentStreak; }
     int longestStreak() const { return m_streaks.longestStreak; }
@@ -119,7 +123,7 @@ public:
     QString selectedMoonPhase() const { return m_current.moonPhase; }
     QString selectedMoonEmoji() const { return m_current.moonEmoji; }
     int selectedMoonIllumination() const { return m_current.moonIllumination; }
-    QString selectedWeather() const { return m_current.weather; }
+    QString selectedWeather() const;
     QString selectedLocation() const { return m_current.location; }
     double selectedLatitude() const { return m_current.latitude; }
     double selectedLongitude() const { return m_current.longitude; }
@@ -133,6 +137,8 @@ public:
     void setMaxImageDimension(int dim);
     int jpegQuality() const { return m_jpegQuality; }
     void setJpegQuality(int quality);
+    QString temperatureUnit() const { return m_temperatureUnit; }
+    void setTemperatureUnit(const QString &unit);
     bool autoFetchWeather() const { return m_autoFetchWeather; }
     void setAutoFetchWeather(bool enabled);
     bool reminderEnabled() const { return m_reminderEnabled; }
@@ -141,6 +147,7 @@ public:
     void setReminderTime(const QString &hhmm);
     QString rcloneRemote() const { return m_rcloneRemote; }
     void setRcloneRemote(const QString &remote);
+    QVariantList favoriteLocations() const { return m_favoriteLocations; }
 
     QString statusMessage() const { return m_statusMessage; }
     QString importExportMessage() const { return m_importExportMessage; }
@@ -163,15 +170,22 @@ public:
     Q_INVOKABLE bool saveCurrentEntry();
     Q_INVOKABLE bool deleteCurrentEntry();
 
-    Q_INVOKABLE bool createJournal(const QString &name);
+    Q_INVOKABLE bool createJournal(const QString &name, const QString &icon = QString());
+    Q_INVOKABLE bool setJournalIcon(const QString &journal, const QString &icon);
     Q_INVOKABLE void chooseDataRoot();
     Q_INVOKABLE void attachImageDialog();
     Q_INVOKABLE void attachPdfDialog();
-    Q_INVOKABLE bool attachFileFromPath(const QString &path);
+    Q_INVOKABLE bool attachFileFromPath(const QString &path, int cursorPosition = -1);
+    Q_INVOKABLE bool pasteFromClipboard(int cursorPosition = -1);
+    Q_INVOKABLE bool attachQImage(const QImage &image, int cursorPosition = -1,
+                                  const QString &nameHint = QStringLiteral("pasted-image"));
     Q_INVOKABLE void openAsset(const QString &relativeAssetPath);
 
     Q_INVOKABLE void detectLocationForEntry();
     Q_INVOKABLE void searchLocations(const QString &query);
+    Q_INVOKABLE void addFavoriteLocation(const QString &label, double latitude, double longitude);
+    Q_INVOKABLE void removeFavoriteLocation(int index);
+    Q_INVOKABLE void applyFavoriteLocation(int index);
     Q_INVOKABLE void fetchWeatherForEntry();
     Q_INVOKABLE void sendTestNotification();
     Q_INVOKABLE void triggerRclonePush();
@@ -214,6 +228,10 @@ private:
     void applyMoonForCurrentDate();
     bool isMilestoneStreak(int streak) const;
 
+    void loadFavorites();
+    void saveFavorites();
+    void insertSnippetIntoBody(const QString &snippet, int cursorPosition);
+
     Theme *m_theme = nullptr;
     FilePicker *m_filePicker = nullptr;
     QSettings m_settings;
@@ -229,6 +247,7 @@ private:
     QVariantList m_chronologicalEntries;
     QVariantList m_allTags;
     QVariantMap m_journalCounts;
+    QVariantMap m_journalIcons;
     StreakStats m_streaks;
 
     QString m_activeJournal;
@@ -243,10 +262,12 @@ private:
 
     int m_maxImageDimension = 1920;
     int m_jpegQuality = 82;
+    QString m_temperatureUnit = QStringLiteral("C");
     bool m_autoFetchWeather = true;
     bool m_reminderEnabled = false;
     QString m_reminderTime = QStringLiteral("20:00");
     QString m_rcloneRemote;
+    QVariantList m_favoriteLocations;
     QString m_defaultLocation;
     double m_defaultLatitude = std::numeric_limits<double>::quiet_NaN();
     double m_defaultLongitude = std::numeric_limits<double>::quiet_NaN();

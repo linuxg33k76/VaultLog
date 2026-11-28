@@ -19,11 +19,85 @@ ApplicationWindow {
 
     property string workspaceMode: "editor" // "editor", "map"
     property string viewMode: "split" // "edit", "split", "preview"
-    property bool creatingJournal: false
     property bool addingTag: false
     property bool confirmDelete: false
     readonly property bool isTypingInTextInput:
         activeFocusItem instanceof TextEdit || activeFocusItem instanceof TextInput
+
+    function applyMarkdownWrap(prefix, suffix, placeholder) {
+        var text = bodyEditor.text;
+        var s = bodyEditor.selectionStart;
+        var e = bodyEditor.selectionEnd;
+        var hasSel = e > s;
+        var inner = hasSel ? text.slice(s, e) : placeholder;
+        var replaced = prefix + inner + suffix;
+        bodyEditor.text = text.slice(0, s) + replaced + text.slice(e);
+        backend.updateBody(bodyEditor.text);
+        bodyEditor.forceActiveFocus();
+        if (hasSel) {
+            bodyEditor.cursorPosition = s + replaced.length;
+        } else {
+            bodyEditor.select(s + prefix.length, s + prefix.length + placeholder.length);
+        }
+    }
+
+    function toggleMarkdownLinePrefix(prefix) {
+        var text = bodyEditor.text;
+        var s = bodyEditor.selectionStart;
+        var e = bodyEditor.selectionEnd;
+        var lineStart = text.lastIndexOf("\n", Math.max(0, s - 1)) + 1;
+        var lineEnd = text.indexOf("\n", e);
+        if (lineEnd < 0) lineEnd = text.length;
+
+        var block = text.slice(lineStart, lineEnd);
+        var lines = block.split("\n");
+        var allHavePrefix = true;
+        for (var i = 0; i < lines.length; ++i) {
+            if (!lines[i].startsWith(prefix)) {
+                allHavePrefix = false;
+                break;
+            }
+        }
+        for (var j = 0; j < lines.length; ++j) {
+            if (allHavePrefix) {
+                lines[j] = lines[j].slice(prefix.length);
+            } else {
+                // Replace existing heading marker when switching heading levels
+                if (prefix.startsWith("#"))
+                    lines[j] = lines[j].replace(/^#{1,6}\s+/, "");
+                lines[j] = prefix + lines[j];
+            }
+        }
+        var updated = lines.join("\n");
+        bodyEditor.text = text.slice(0, lineStart) + updated + text.slice(lineEnd);
+        backend.updateBody(bodyEditor.text);
+        bodyEditor.forceActiveFocus();
+        bodyEditor.cursorPosition = lineStart + updated.length;
+    }
+
+    function insertMarkdownCodeBlock() {
+        var text = bodyEditor.text;
+        var s = bodyEditor.selectionStart;
+        var e = bodyEditor.selectionEnd;
+        var selected = e > s ? text.slice(s, e) : "";
+        var lead = (s > 0 && text[s - 1] !== "\n") ? "\n" : "";
+        var snippet = lead + "```\n" + selected + "\n```\n";
+        bodyEditor.text = text.slice(0, s) + snippet + text.slice(e);
+        backend.updateBody(bodyEditor.text);
+        bodyEditor.forceActiveFocus();
+        bodyEditor.cursorPosition = s + lead.length + 4 + selected.length;
+    }
+
+    function insertHorizontalRule() {
+        var text = bodyEditor.text;
+        var pos = bodyEditor.cursorPosition;
+        var lead = (pos > 0 && text[pos - 1] !== "\n") ? "\n" : "";
+        var snippet = lead + "\n---\n\n";
+        bodyEditor.text = text.slice(0, pos) + snippet + text.slice(pos);
+        backend.updateBody(bodyEditor.text);
+        bodyEditor.forceActiveFocus();
+        bodyEditor.cursorPosition = pos + snippet.length;
+    }
 
     // Keyboard-first shortcuts
     Shortcut { sequence: "Ctrl+N"; context: Qt.ApplicationShortcut; onActivated: { win.workspaceMode = "editor"; backend.newEntry(); bodyEditor.forceActiveFocus() } }
@@ -45,6 +119,15 @@ ApplicationWindow {
     Shortcut { sequence: "?"; enabled: !win.isTypingInTextInput; context: Qt.ApplicationShortcut; onActivated: helpOverlay.visible = !helpOverlay.visible }
     Shortcut { sequence: "Ctrl+Q"; context: Qt.ApplicationShortcut; onActivated: Qt.quit() }
     Shortcut { sequence: "Q"; enabled: !win.isTypingInTextInput; context: Qt.ApplicationShortcut; onActivated: Qt.quit() }
+    Shortcut {
+        sequences: [StandardKey.Paste]
+        enabled: bodyEditor.activeFocus && backend.hasSelection
+        context: Qt.ApplicationShortcut
+        onActivated: {
+            if (!backend.pasteFromClipboard(bodyEditor.cursorPosition))
+                bodyEditor.paste();
+        }
+    }
 
     Connections {
         target: backend
@@ -56,8 +139,11 @@ ApplicationWindow {
             win.confirmDelete = false;
         }
         function onInsertMarkdownSnippet(snippet) {
-            if (bodyEditor.text !== backend.selectedBody)
+            var prevPos = bodyEditor.cursorPosition;
+            if (bodyEditor.text !== backend.selectedBody) {
                 bodyEditor.text = backend.selectedBody;
+                bodyEditor.cursorPosition = Math.min(bodyEditor.text.length, prevPos + snippet.length);
+            }
         }
     }
 
@@ -286,28 +372,9 @@ ApplicationWindow {
                                     implicitHeight: 22
                                     text: "+"
                                     font.bold: true
-                                    onClicked: {
-                                        win.creatingJournal = !win.creatingJournal;
-                                        if (win.creatingJournal) newJournalField.forceActiveFocus();
-                                    }
-                                }
-                            }
-
-                            RowLayout {
-                                Layout.fillWidth: true
-                                visible: win.creatingJournal
-                                spacing: 4
-                                TextField {
-                                    id: newJournalField
-                                    Layout.fillWidth: true
-                                    placeholderText: qsTr("Journal name...")
-                                    font.pixelSize: 12
-                                    onAccepted: {
-                                        if (backend.createJournal(text)) {
-                                            text = "";
-                                            win.creatingJournal = false;
-                                        }
-                                    }
+                                    ToolTip.visible: hovered
+                                    ToolTip.text: qsTr("Create New Journal")
+                                    onClicked: journalDialog.openCreate()
                                 }
                             }
 
@@ -335,29 +402,46 @@ ApplicationWindow {
                             Repeater {
                                 model: backend.journals
                                 delegate: Rectangle {
+                                    id: journalRow
+                                    required property string modelData
                                     Layout.fillWidth: true
                                     height: 28
                                     radius: Math.min(6, Math.max(theme.radius, 3))
                                     color: backend.activeJournal === modelData ? theme.surfaceElevated : "transparent"
 
+                                    HoverHandler { id: journalHover }
+
                                     RowLayout {
                                         anchors.fill: parent
                                         anchors.leftMargin: 8
-                                        anchors.rightMargin: 8
+                                        anchors.rightMargin: 6
+                                        spacing: 4
+
                                         Text {
                                             Layout.fillWidth: true
-                                            text: "📓 " + modelData
-                                            color: backend.activeJournal === modelData ? theme.accent : theme.foreground
+                                            text: (backend.journalIcons[journalRow.modelData] || "📓") + " " + journalRow.modelData
+                                            color: backend.activeJournal === journalRow.modelData ? theme.accent : theme.foreground
                                             font.pixelSize: 12
                                             elide: Text.ElideRight
                                         }
                                         Text {
-                                            text: backend.journalCounts[modelData] || 0
+                                            text: "✎"
+                                            color: theme.muted
+                                            font.pixelSize: 11
+                                            visible: journalHover.hovered
+                                            TapHandler { onTapped: journalDialog.openEditIcon(journalRow.modelData) }
+                                        }
+                                        Text {
+                                            text: backend.journalCounts[journalRow.modelData] || 0
                                             color: theme.muted
                                             font.pixelSize: 11
                                         }
                                     }
-                                    TapHandler { onTapped: backend.setActiveJournal(modelData) }
+                                    TapHandler { onTapped: backend.setActiveJournal(journalRow.modelData) }
+                                    TapHandler {
+                                        acceptedButtons: Qt.RightButton
+                                        onTapped: journalDialog.openEditIcon(journalRow.modelData)
+                                    }
                                 }
                             }
 
@@ -693,8 +777,9 @@ ApplicationWindow {
                                 }
                             }
 
-                            // Location chip
+                            // Location chip with quick favorites menu
                             Rectangle {
+                                id: locChip
                                 Layout.fillWidth: true
                                 Layout.preferredWidth: Math.min(130, locChipText.implicitWidth + 12)
                                 Layout.minimumWidth: 55
@@ -714,7 +799,42 @@ ApplicationWindow {
                                     font.pixelSize: 11
                                     elide: Text.ElideRight
                                 }
-                                TapHandler { onTapped: metadataDialog.open() }
+                                TapHandler { onTapped: locationQuickMenu.popup(locChip, 0, locChip.height + 4) }
+
+                                Menu {
+                                    id: locationQuickMenu
+                                    Material.theme: theme.isDark ? Material.Dark : Material.Light
+                                    Material.accent: theme.accent
+
+                                    Instantiator {
+                                        model: backend.favoriteLocations
+                                        delegate: MenuItem {
+                                            required property int index
+                                            required property var modelData
+                                            text: "★ " + modelData.label
+                                            onTriggered: backend.applyFavoriteLocation(index)
+                                        }
+                                        onObjectAdded: function(index, object) { locationQuickMenu.insertItem(index, object) }
+                                        onObjectRemoved: function(index, object) { locationQuickMenu.removeItem(object) }
+                                    }
+
+                                    MenuSeparator { visible: backend.favoriteLocations.length > 0 }
+
+                                    MenuItem {
+                                        text: qsTr("📍 Detect Current Location")
+                                        onTriggered: backend.detectLocationForEntry()
+                                    }
+                                    MenuItem {
+                                        text: qsTr("★ Save Current as Favorite")
+                                        enabled: backend.selectedLocation !== ""
+                                        onTriggered: backend.addFavoriteLocation(
+                                            backend.selectedLocation, backend.selectedLatitude, backend.selectedLongitude)
+                                    }
+                                    MenuItem {
+                                        text: qsTr("✎ Edit / Search Location...")
+                                        onTriggered: metadataDialog.open()
+                                    }
+                                }
                             }
 
                             Item { Layout.fillWidth: true }
@@ -984,10 +1104,61 @@ ApplicationWindow {
                                             backend.updateBody(text);
                                     }
 
+                                    TapHandler {
+                                        acceptedButtons: Qt.RightButton
+                                        onTapped: editorContextMenu.popup()
+                                    }
+
+                                    Menu {
+                                        id: editorContextMenu
+                                        Material.theme: theme.isDark ? Material.Dark : Material.Light
+                                        Material.accent: theme.accent
+
+                                        MenuItem { text: qsTr("Heading 1 (#)"); onTriggered: win.toggleMarkdownLinePrefix("# ") }
+                                        MenuItem { text: qsTr("Heading 2 (##)"); onTriggered: win.toggleMarkdownLinePrefix("## ") }
+                                        MenuItem { text: qsTr("Heading 3 (###)"); onTriggered: win.toggleMarkdownLinePrefix("### ") }
+                                        MenuSeparator { }
+                                        MenuItem { text: qsTr("Bold"); onTriggered: win.applyMarkdownWrap("**", "**", qsTr("bold text")) }
+                                        MenuItem { text: qsTr("Italic"); onTriggered: win.applyMarkdownWrap("*", "*", qsTr("italic text")) }
+                                        MenuItem { text: qsTr("Underline"); onTriggered: win.applyMarkdownWrap("<u>", "</u>", qsTr("underlined")) }
+                                        MenuItem { text: qsTr("Strikethrough"); onTriggered: win.applyMarkdownWrap("~~", "~~", qsTr("strikethrough")) }
+                                        MenuSeparator { }
+                                        MenuItem { text: qsTr("Blockquote (>)"); onTriggered: win.toggleMarkdownLinePrefix("> ") }
+                                        MenuItem { text: qsTr("Inline Code (`)"); onTriggered: win.applyMarkdownWrap("`", "`", qsTr("code")) }
+                                        MenuItem { text: qsTr("Code Block (```)"); onTriggered: win.insertMarkdownCodeBlock() }
+                                        MenuItem { text: qsTr("Bullet List (-)"); onTriggered: win.toggleMarkdownLinePrefix("- ") }
+                                        MenuItem { text: qsTr("Numbered List (1.)"); onTriggered: win.toggleMarkdownLinePrefix("1. ") }
+                                        MenuItem { text: qsTr("Checklist (- [ ])"); onTriggered: win.toggleMarkdownLinePrefix("- [ ] ") }
+                                        MenuItem { text: qsTr("Horizontal Rule (---)"); onTriggered: win.insertHorizontalRule() }
+                                        MenuSeparator { }
+                                        MenuItem {
+                                            text: qsTr("Cut")
+                                            enabled: bodyEditor.selectedText.length > 0
+                                            onTriggered: bodyEditor.cut()
+                                        }
+                                        MenuItem {
+                                            text: qsTr("Copy")
+                                            enabled: bodyEditor.selectedText.length > 0
+                                            onTriggered: bodyEditor.copy()
+                                        }
+                                        MenuItem {
+                                            text: qsTr("Paste (Text / Image)")
+                                            onTriggered: {
+                                                if (!backend.pasteFromClipboard(bodyEditor.cursorPosition))
+                                                    bodyEditor.paste();
+                                            }
+                                        }
+                                        MenuItem {
+                                            text: qsTr("Select All")
+                                            enabled: bodyEditor.text.length > 0
+                                            onTriggered: bodyEditor.selectAll()
+                                        }
+                                    }
+
                                     Text {
                                         x: 18
                                         y: 18
-                                        text: qsTr("Write your thoughts in Markdown... Drop images or PDFs here.")
+                                        text: qsTr("Write your thoughts in Markdown... Right-click to format or Ctrl+V to paste images.")
                                         color: theme.muted
                                         font.pixelSize: 14
                                         visible: bodyEditor.text === ""
@@ -1070,6 +1241,7 @@ ApplicationWindow {
         }
 
         MetadataDialog { id: metadataDialog }
+        JournalDialog { id: journalDialog }
         SettingsDialog { id: settingsDialog }
         ExportPdfDialog { id: exportPdfDialog }
         ImportExportDialog { id: importExportDialog }
