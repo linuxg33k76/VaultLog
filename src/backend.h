@@ -1,0 +1,234 @@
+#pragma once
+
+#include "filepicker.h"
+#include "journaltypes.h"
+#include "notifier.h"
+#include "rclonesync.h"
+#include "storage.h"
+#include "theme.h"
+#include "weatherlocation.h"
+
+#include <QObject>
+#include <QSettings>
+#include <QTimer>
+#include <QVariantList>
+
+class Backend : public QObject {
+    Q_OBJECT
+
+    // Storage & filtering
+    Q_PROPERTY(QString dataRoot READ dataRoot WRITE setDataRoot NOTIFY settingsChanged)
+    Q_PROPERTY(QStringList journals READ journals NOTIFY libraryChanged)
+    Q_PROPERTY(QString activeJournal READ activeJournal WRITE setActiveJournal NOTIFY filterChanged)
+    Q_PROPERTY(QString searchQuery READ searchQuery WRITE setSearchQuery NOTIFY filterChanged)
+    Q_PROPERTY(QString tagFilter READ tagFilter WRITE setTagFilter NOTIFY filterChanged)
+    Q_PROPERTY(QString quickFilter READ quickFilter WRITE setQuickFilter NOTIFY filterChanged)
+    Q_PROPERTY(QVariantList entries READ entries NOTIFY libraryChanged)
+    Q_PROPERTY(QVariantList allTags READ allTags NOTIFY libraryChanged)
+    Q_PROPERTY(QVariantMap journalCounts READ journalCounts NOTIFY libraryChanged)
+
+    // Streaks
+    Q_PROPERTY(int currentStreak READ currentStreak NOTIFY libraryChanged)
+    Q_PROPERTY(int longestStreak READ longestStreak NOTIFY libraryChanged)
+    Q_PROPERTY(int totalEntries READ totalEntries NOTIFY libraryChanged)
+    Q_PROPERTY(int activeDays READ activeDays NOTIFY libraryChanged)
+    Q_PROPERTY(bool journaledToday READ journaledToday NOTIFY libraryChanged)
+
+    // Selected entry
+    Q_PROPERTY(bool hasSelection READ hasSelection NOTIFY selectionChanged)
+    Q_PROPERTY(QString selectedId READ selectedId NOTIFY selectionChanged)
+    Q_PROPERTY(QString selectedJournal READ selectedJournal NOTIFY selectionChanged)
+    Q_PROPERTY(QString selectedTitle READ selectedTitle NOTIFY selectionChanged)
+    Q_PROPERTY(QString selectedBody READ selectedBody NOTIFY selectionChanged)
+    Q_PROPERTY(QString selectedPreviewMarkdown READ selectedPreviewMarkdown NOTIFY selectionChanged)
+    Q_PROPERTY(QString selectedDateIso READ selectedDateIso NOTIFY selectionChanged)
+    Q_PROPERTY(QString selectedDateInput READ selectedDateInput NOTIFY selectionChanged)
+    Q_PROPERTY(QString selectedTimeInput READ selectedTimeInput NOTIFY selectionChanged)
+    Q_PROPERTY(QString selectedMoonPhase READ selectedMoonPhase NOTIFY selectionChanged)
+    Q_PROPERTY(QString selectedMoonEmoji READ selectedMoonEmoji NOTIFY selectionChanged)
+    Q_PROPERTY(int selectedMoonIllumination READ selectedMoonIllumination NOTIFY selectionChanged)
+    Q_PROPERTY(QString selectedWeather READ selectedWeather NOTIFY selectionChanged)
+    Q_PROPERTY(QString selectedLocation READ selectedLocation NOTIFY selectionChanged)
+    Q_PROPERTY(double selectedLatitude READ selectedLatitude NOTIFY selectionChanged)
+    Q_PROPERTY(double selectedLongitude READ selectedLongitude NOTIFY selectionChanged)
+    Q_PROPERTY(QStringList selectedTags READ selectedTags NOTIFY selectionChanged)
+    Q_PROPERTY(QVariantList selectedAssets READ selectedAssets NOTIFY selectionChanged)
+    Q_PROPERTY(QString selectedFilePath READ selectedFilePath NOTIFY selectionChanged)
+    Q_PROPERTY(int selectedWordCount READ selectedWordCount NOTIFY selectionChanged)
+    Q_PROPERTY(bool dirty READ dirty NOTIFY dirtyChanged)
+
+    // Preferences & services
+    Q_PROPERTY(int maxImageDimension READ maxImageDimension WRITE setMaxImageDimension NOTIFY settingsChanged)
+    Q_PROPERTY(int jpegQuality READ jpegQuality WRITE setJpegQuality NOTIFY settingsChanged)
+    Q_PROPERTY(bool autoFetchWeather READ autoFetchWeather WRITE setAutoFetchWeather NOTIFY settingsChanged)
+    Q_PROPERTY(bool reminderEnabled READ reminderEnabled WRITE setReminderEnabled NOTIFY settingsChanged)
+    Q_PROPERTY(QString reminderTime READ reminderTime WRITE setReminderTime NOTIFY settingsChanged)
+    Q_PROPERTY(QString rcloneRemote READ rcloneRemote WRITE setRcloneRemote NOTIFY settingsChanged)
+    Q_PROPERTY(QString statusMessage READ statusMessage NOTIFY statusChanged)
+    Q_PROPERTY(bool isBusy READ isBusy NOTIFY busyChanged)
+    Q_PROPERTY(QVariantList locationResults READ locationResults NOTIFY locationResultsChanged)
+    Q_PROPERTY(QObject *rclone READ rclone CONSTANT)
+
+public:
+    explicit Backend(Theme *theme = nullptr, FilePicker *filePicker = nullptr,
+                     const QString &settingsOrg = QStringLiteral("MyJournal"),
+                     const QString &settingsApp = QStringLiteral("myjournal"),
+                     QObject *parent = nullptr);
+    ~Backend() override;
+
+    QString dataRoot() const { return m_storage.rootDir(); }
+    void setDataRoot(const QString &path);
+
+    QStringList journals() const { return m_journals; }
+    QString activeJournal() const { return m_activeJournal; }
+    void setActiveJournal(const QString &journal);
+
+    QString searchQuery() const { return m_searchQuery; }
+    void setSearchQuery(const QString &query);
+
+    QString tagFilter() const { return m_tagFilter; }
+    void setTagFilter(const QString &tag);
+
+    QString quickFilter() const { return m_quickFilter; }
+    void setQuickFilter(const QString &filter);
+
+    QVariantList entries() const { return m_filteredEntries; }
+    QVariantList allTags() const { return m_allTags; }
+    QVariantMap journalCounts() const { return m_journalCounts; }
+
+    int currentStreak() const { return m_streaks.currentStreak; }
+    int longestStreak() const { return m_streaks.longestStreak; }
+    int totalEntries() const { return m_streaks.totalEntries; }
+    int activeDays() const { return m_streaks.activeDays; }
+    bool journaledToday() const { return m_streaks.journaledToday; }
+
+    bool hasSelection() const { return m_hasSelection; }
+    QString selectedId() const { return m_current.id; }
+    QString selectedJournal() const { return m_current.journal; }
+    QString selectedTitle() const { return m_current.title; }
+    QString selectedBody() const { return m_current.body; }
+    QString selectedPreviewMarkdown() const;
+    QString selectedDateIso() const { return m_current.dateTime.toString(Qt::ISODate); }
+    QString selectedDateInput() const { return m_current.dateTime.toString("yyyy-MM-dd"); }
+    QString selectedTimeInput() const { return m_current.dateTime.toString("HH:mm"); }
+    QString selectedMoonPhase() const { return m_current.moonPhase; }
+    QString selectedMoonEmoji() const { return m_current.moonEmoji; }
+    int selectedMoonIllumination() const { return m_current.moonIllumination; }
+    QString selectedWeather() const { return m_current.weather; }
+    QString selectedLocation() const { return m_current.location; }
+    double selectedLatitude() const { return m_current.latitude; }
+    double selectedLongitude() const { return m_current.longitude; }
+    QStringList selectedTags() const { return m_current.tags; }
+    QVariantList selectedAssets() const;
+    QString selectedFilePath() const { return m_current.filePath; }
+    int selectedWordCount() const;
+    bool dirty() const { return m_dirty; }
+
+    int maxImageDimension() const { return m_maxImageDimension; }
+    void setMaxImageDimension(int dim);
+    int jpegQuality() const { return m_jpegQuality; }
+    void setJpegQuality(int quality);
+    bool autoFetchWeather() const { return m_autoFetchWeather; }
+    void setAutoFetchWeather(bool enabled);
+    bool reminderEnabled() const { return m_reminderEnabled; }
+    void setReminderEnabled(bool enabled);
+    QString reminderTime() const { return m_reminderTime; }
+    void setReminderTime(const QString &hhmm);
+    QString rcloneRemote() const { return m_rcloneRemote; }
+    void setRcloneRemote(const QString &remote);
+
+    QString statusMessage() const { return m_statusMessage; }
+    bool isBusy() const { return m_weather.busy() || m_rclone.syncing(); }
+    QVariantList locationResults() const { return m_locationResults; }
+    QObject *rclone() { return &m_rclone; }
+
+    // Invokable actions
+    Q_INVOKABLE void reload();
+    Q_INVOKABLE void newEntry();
+    Q_INVOKABLE void selectEntry(const QString &id);
+    Q_INVOKABLE void updateTitle(const QString &title);
+    Q_INVOKABLE void updateBody(const QString &body);
+    Q_INVOKABLE bool updateDateTimeStrings(const QString &dateStr, const QString &timeStr);
+    Q_INVOKABLE void updateLocation(const QString &label, double latitude, double longitude);
+    Q_INVOKABLE void updateWeather(const QString &weatherText);
+    Q_INVOKABLE void addTag(const QString &tag);
+    Q_INVOKABLE void removeTag(const QString &tag);
+    Q_INVOKABLE void moveEntryToJournal(const QString &journal);
+    Q_INVOKABLE bool saveCurrentEntry();
+    Q_INVOKABLE bool deleteCurrentEntry();
+
+    Q_INVOKABLE bool createJournal(const QString &name);
+    Q_INVOKABLE void chooseDataRoot();
+    Q_INVOKABLE void attachImageDialog();
+    Q_INVOKABLE void attachPdfDialog();
+    Q_INVOKABLE bool attachFileFromPath(const QString &path);
+    Q_INVOKABLE void openAsset(const QString &relativeAssetPath);
+
+    Q_INVOKABLE void detectLocationForEntry();
+    Q_INVOKABLE void searchLocations(const QString &query);
+    Q_INVOKABLE void fetchWeatherForEntry();
+    Q_INVOKABLE void sendTestNotification();
+    Q_INVOKABLE void triggerRclonePush();
+    Q_INVOKABLE void triggerRclonePull();
+    Q_INVOKABLE void setThemePreset(const QString &preset);
+
+signals:
+    void settingsChanged();
+    void libraryChanged();
+    void filterChanged();
+    void selectionChanged();
+    void dirtyChanged();
+    void statusChanged();
+    void busyChanged();
+    void locationResultsChanged();
+    void insertMarkdownSnippet(const QString &snippet);
+
+private:
+    void rebuildFilteredEntries();
+    void setStatus(const QString &msg);
+    void scheduleAutosave();
+    void markDirty(bool dirty);
+    void applyMoonForCurrentDate();
+    bool isMilestoneStreak(int streak) const;
+
+    Theme *m_theme = nullptr;
+    FilePicker *m_filePicker = nullptr;
+    QSettings m_settings;
+    Storage m_storage;
+    WeatherLocation m_weather;
+    Notifier m_notifier;
+    RcloneSync m_rclone;
+
+    QStringList m_journals;
+    QList<JournalEntry> m_allEntries;
+    QVariantList m_filteredEntries;
+    QVariantList m_allTags;
+    QVariantMap m_journalCounts;
+    StreakStats m_streaks;
+
+    QString m_activeJournal;
+    QString m_searchQuery;
+    QString m_tagFilter;
+    QString m_quickFilter = QStringLiteral("all");
+
+    JournalEntry m_current;
+    bool m_hasSelection = false;
+    bool m_dirty = false;
+    QTimer m_autosaveTimer;
+
+    int m_maxImageDimension = 1920;
+    int m_jpegQuality = 82;
+    bool m_autoFetchWeather = true;
+    bool m_reminderEnabled = false;
+    QString m_reminderTime = QStringLiteral("20:00");
+    QString m_rcloneRemote;
+    QString m_defaultLocation;
+    double m_defaultLatitude = std::numeric_limits<double>::quiet_NaN();
+    double m_defaultLongitude = std::numeric_limits<double>::quiet_NaN();
+
+    QString m_statusMessage;
+    QVariantList m_locationResults;
+    QString m_pendingWeatherEntryId;
+    QString m_pendingLocationEntryId;
+    int m_lastNotifiedMilestone = 0;
+};

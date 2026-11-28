@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=MyJournal
+Comment=Markdown journaling app with streaks, weather, and moon phases
+Exec=myjournal %f
+Icon=myjournal
+Terminal=false
+Categories=Office;Utility;
+StartupWMClass=myjournal

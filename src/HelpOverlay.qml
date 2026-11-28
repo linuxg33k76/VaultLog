@@ -1,0 +1,99 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Controls.Material
+import QtQuick.Layouts
+
+Rectangle {
+    id: overlay
+    anchors.fill: parent
+    color: Qt.rgba(0, 0, 0, 0.65)
+    visible: false
+    z: 50
+
+    TapHandler { onTapped: overlay.visible = false }
+
+    Rectangle {
+        anchors.centerIn: parent
+        width: Math.min(460, parent.width - 48)
+        height: contentCol.implicitHeight + 40
+        radius: Math.max(theme.radius, 8)
+        color: theme.surface
+        border.color: theme.border
+        border.width: 1
+
+        TapHandler { }
+
+        ColumnLayout {
+            id: contentCol
+            anchors.fill: parent
+            anchors.margins: 20
+            spacing: 12
+
+            RowLayout {
+                Layout.fillWidth: true
+                Label {
+                    Layout.fillWidth: true
+                    text: qsTr("Keyboard Shortcuts")
+                    color: theme.foreground
+                    font.pixelSize: 16
+                    font.bold: true
+                }
+                Button {
+                    flat: true
+                    text: "✕"
+                    onClicked: overlay.visible = false
+                }
+            }
+
+            Rectangle { Layout.fillWidth: true; height: 1; color: theme.border }
+
+            GridLayout {
+                Layout.fillWidth: true
+                columns: 2
+                columnSpacing: 16
+                rowSpacing: 8
+
+                Repeater {
+                    model: [
+                        { key: "Ctrl + N", desc: qsTr("New journal entry") },
+                        { key: "Ctrl + S", desc: qsTr("Save current entry") },
+                        { key: "Ctrl + E", desc: qsTr("Cycle Edit / Split / Preview") },
+                        { key: "Ctrl + F", desc: qsTr("Focus search bar") },
+                        { key: "Ctrl + ,", desc: qsTr("Open Settings") },
+                        { key: "F1 / ?", desc: qsTr("Show or hide this help") },
+                        { key: "Ctrl + Q / Q", desc: qsTr("Quit MyJournal") }
+                    ]
+                    delegate: RowLayout {
+                        Layout.columnSpan: 2
+                        Layout.fillWidth: true
+                        spacing: 12
+
+                        Rectangle {
+                            Layout.preferredWidth: 110
+                            Layout.preferredHeight: 24
+                            radius: Math.min(4, Math.max(theme.radius, 2))
+                            color: theme.surfaceElevated
+                            border.color: theme.border
+                            border.width: 1
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: modelData.key
+                                color: theme.accent
+                                font.pixelSize: 11
+                                font.bold: true
+                            }
+                        }
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: modelData.desc
+                            color: theme.foreground
+                            font.pixelSize: 12
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

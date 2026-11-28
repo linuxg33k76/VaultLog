@@ -1,0 +1,206 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Controls.Material
+import QtQuick.Layouts
+
+Dialog {
+    id: dialog
+    title: qsTr("Entry Details & Metadata")
+    modal: true
+    anchors.centerIn: parent
+    width: Math.min(520, parent ? parent.width - 40 : 520)
+
+    Material.theme: theme.isDark ? Material.Dark : Material.Light
+    Material.accent: theme.accent
+    Material.roundedScale: theme.radius
+
+    property string dateText: ""
+    property string timeText: ""
+    property string locationText: ""
+    property double latVal: NaN
+    property double lonVal: NaN
+    property string weatherText: ""
+
+    onAboutToShow: {
+        dateText = backend.selectedDateInput;
+        timeText = backend.selectedTimeInput;
+        locationText = backend.selectedLocation;
+        latVal = backend.selectedLatitude;
+        lonVal = backend.selectedLongitude;
+        weatherText = backend.selectedWeather;
+        locSearchField.text = "";
+    }
+
+    background: Rectangle {
+        color: theme.surface
+        border.color: theme.border
+        border.width: 1
+        radius: Math.max(theme.radius, 6)
+    }
+
+    contentItem: ColumnLayout {
+        spacing: 12
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 10
+
+            TextField {
+                id: dateField
+                Layout.fillWidth: true
+                placeholderText: qsTr("Date (YYYY-MM-DD)")
+                text: dialog.dateText
+                onTextChanged: dialog.dateText = text
+            }
+
+            TextField {
+                id: timeField
+                Layout.preferredWidth: 130
+                placeholderText: qsTr("Time (HH:MM)")
+                text: dialog.timeText
+                onTextChanged: dialog.timeText = text
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+
+            Label {
+                text: qsTr("Journal:")
+                color: theme.muted
+                font.pixelSize: 12
+            }
+
+            ComboBox {
+                id: journalBox
+                Layout.fillWidth: true
+                model: backend.journals
+                currentIndex: Math.max(0, backend.journals.indexOf(backend.selectedJournal))
+                onActivated: backend.moveEntryToJournal(currentText)
+            }
+        }
+
+        Rectangle { Layout.fillWidth: true; height: 1; color: theme.border }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+
+            TextField {
+                id: locationField
+                Layout.fillWidth: true
+                placeholderText: qsTr("Location name")
+                text: dialog.locationText
+                onTextChanged: dialog.locationText = text
+            }
+
+            Button {
+                text: qsTr("Detect")
+                enabled: !backend.isBusy
+                onClicked: backend.detectLocationForEntry()
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+
+            TextField {
+                id: locSearchField
+                Layout.fillWidth: true
+                placeholderText: qsTr("Search city or place (OpenStreetMap)...")
+                onAccepted: backend.searchLocations(text)
+            }
+
+            Button {
+                text: qsTr("Search")
+                enabled: !backend.isBusy && locSearchField.text.trim().length > 0
+                onClicked: backend.searchLocations(locSearchField.text)
+            }
+        }
+
+        ListView {
+            Layout.fillWidth: true
+            Layout.preferredHeight: Math.min(130, count * 34)
+            visible: count > 0
+            clip: true
+            model: backend.locationResults
+            delegate: ItemDelegate {
+                width: ListView.view.width
+                height: 34
+                text: modelData.label
+                font.pixelSize: 12
+                onClicked: {
+                    dialog.locationText = modelData.label;
+                    dialog.latVal = modelData.latitude;
+                    dialog.lonVal = modelData.longitude;
+                    locationField.text = modelData.label;
+                    backend.updateLocation(modelData.label, modelData.latitude, modelData.longitude);
+                }
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+
+            TextField {
+                id: weatherField
+                Layout.fillWidth: true
+                placeholderText: qsTr("Weather (e.g. Clear, 15°C)")
+                text: dialog.weatherText
+                onTextChanged: dialog.weatherText = text
+            }
+
+            Button {
+                text: qsTr("Fetch Weather")
+                enabled: !backend.isBusy
+                onClicked: backend.fetchWeatherForEntry()
+            }
+        }
+
+        Label {
+            Layout.fillWidth: true
+            text: qsTr("Moon Phase: %1 %2 (%3% illuminated)")
+                      .arg(backend.selectedMoonEmoji)
+                      .arg(backend.selectedMoonPhase)
+                      .arg(backend.selectedMoonIllumination)
+            color: theme.muted
+            font.pixelSize: 12
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            Item { Layout.fillWidth: true }
+            Button {
+                text: qsTr("Close")
+                onClicked: dialog.close()
+            }
+            Button {
+                highlighted: true
+                text: qsTr("Apply")
+                onClicked: {
+                    backend.updateLocation(dialog.locationText, dialog.latVal, dialog.lonVal);
+                    backend.updateWeather(dialog.weatherText);
+                    backend.updateDateTimeStrings(dialog.dateText, dialog.timeText);
+                    dialog.close();
+                }
+            }
+        }
+    }
+
+    Connections {
+        target: backend
+        function onSelectionChanged() {
+            if (dialog.visible) {
+                dialog.locationText = backend.selectedLocation;
+                dialog.latVal = backend.selectedLatitude;
+                dialog.lonVal = backend.selectedLongitude;
+                dialog.weatherText = backend.selectedWeather;
+                locationField.text = backend.selectedLocation;
+                weatherField.text = backend.selectedWeather;
+            }
+        }
+    }
+}

@@ -1,0 +1,773 @@
+#include "backend.h"
+#include "moonphase.h"
+
+#include <QDesktopServices>
+#include <QDir>
+#include <QFileInfo>
+#include <QHash>
+#include <QRegularExpression>
+#include <QUrl>
+#include <QVariantMap>
+#include <algorithm>
+#include <cmath>
+
+Backend::Backend(Theme *theme, FilePicker *filePicker, const QString &settingsOrg,
+                 const QString &settingsApp, QObject *parent)
+    : QObject(parent),
+      m_theme(theme),
+      m_filePicker(filePicker),
+      m_settings(settingsOrg, settingsApp) {
+    m_storage.setRootDir(m_settings.value("storage/dataRoot").toString());
+    m_activeJournal = m_settings.value("ui/activeJournal").toString();
+    m_maxImageDimension = m_settings.value("media/maxImageDimension", 1920).toInt();
+    m_jpegQuality = m_settings.value("media/jpegQuality", 82).toInt();
+    m_autoFetchWeather = m_settings.value("weather/autoFetch", true).toBool();
+    m_reminderEnabled = m_settings.value("notifications/enabled", false).toBool();
+    m_reminderTime = m_settings.value("notifications/time", "20:00").toString();
+    m_rcloneRemote = m_settings.value("cloud/rcloneRemote").toString();
+    m_defaultLocation = m_settings.value("location/defaultName").toString();
+    if (m_settings.contains("location/defaultLat"))
+        m_defaultLatitude = m_settings.value("location/defaultLat").toDouble();
+    if (m_settings.contains("location/defaultLon"))
+        m_defaultLongitude = m_settings.value("location/defaultLon").toDouble();
+
+    if (m_theme && m_settings.contains("ui/themePreset"))
+        m_theme->setPreset(m_settings.value("ui/themePreset").toString());
+
+    m_notifier.setReminder(m_reminderEnabled, m_reminderTime);
+
+    m_autosaveTimer.setSingleShot(true);
+    m_autosaveTimer.setInterval(650);
+    connect(&m_autosaveTimer, &QTimer::timeout, this, &Backend::saveCurrentEntry);
+
+    connect(&m_weather, &WeatherLocation::busyChanged, this, &Backend::busyChanged);
+    connect(&m_rclone, &RcloneSync::stateChanged, this, &Backend::busyChanged);
+    connect(&m_rclone, &RcloneSync::syncFinished, this, [this](bool ok, const QString &msg) {
+        setStatus(msg);
+        if (ok)
+            reload();
+    });
+
+    connect(&m_weather, &WeatherLocation::locationDetected, this,
+            [this](const QString &label, double lat, double lon) {
+        m_defaultLocation = label;
+        m_defaultLatitude = lat;
+        m_defaultLongitude = lon;
+        m_settings.setValue("location/defaultName", label);
+        m_settings.setValue("location/defaultLat", lat);
+        m_settings.setValue("location/defaultLon", lon);
+
+        if (m_hasSelection && (m_pendingLocationEntryId.isEmpty() || m_pendingLocationEntryId == m_current.id)) {
+            updateLocation(label, lat, lon);
+            if (m_autoFetchWeather)
+                fetchWeatherForEntry();
+        }
+        m_pendingLocationEntryId.clear();
+        setStatus(tr("Location detected: %1").arg(label));
+    });
+
+    connect(&m_weather, &WeatherLocation::locationSearchResults, this, [this](const QVariantList &results) {
+        m_locationResults = results;
+        emit locationResultsChanged();
+    });
+
+    connect(&m_weather, &WeatherLocation::weatherFetched, this,
+            [this](const QString &desc, double tempC, int code) {
+        if (m_hasSelection && (m_pendingWeatherEntryId.isEmpty() || m_pendingWeatherEntryId == m_current.id)) {
+            m_current.weather = desc;
+            m_current.temperatureC = tempC;
+            m_current.weatherCode = code;
+            emit selectionChanged();
+            markDirty(true);
+            scheduleAutosave();
+        }
+        m_pendingWeatherEntryId.clear();
+        setStatus(tr("Weather updated: %1").arg(desc));
+    });
+
+    connect(&m_weather, &WeatherLocation::errorOccurred, this, [this](const QString &msg) {
+        setStatus(msg);
+    });
+
+    connect(&m_notifier, &Notifier::notificationError, this, [this](const QString &msg) {
+        setStatus(msg);
+    });
+
+    m_storage.ensureDefaultJournal();
+    reload();
+}
+
+Backend::~Backend() {
+    if (m_dirty && m_hasSelection)
+        saveCurrentEntry();
+}
+
+void Backend::setDataRoot(const QString &path) {
+    const QString cleaned = QDir::cleanPath(path.trimmed());
+    if (cleaned.isEmpty() || cleaned == m_storage.rootDir())
+        return;
+    if (m_dirty && m_hasSelection)
+        saveCurrentEntry();
+
+    m_storage.setRootDir(cleaned);
+    m_settings.setValue("storage/dataRoot", m_storage.rootDir());
+    m_storage.ensureDefaultJournal();
+    m_hasSelection = false;
+    m_current = {};
+    emit settingsChanged();
+    reload();
+    setStatus(tr("Storage folder set to %1").arg(m_storage.rootDir()));
+}
+
+void Backend::setActiveJournal(const QString &journal) {
+    if (journal == m_activeJournal)
+        return;
+    m_activeJournal = journal;
+    m_settings.setValue("ui/activeJournal", m_activeJournal);
+    emit filterChanged();
+    rebuildFilteredEntries();
+}
+
+void Backend::setSearchQuery(const QString &query) {
+    if (query == m_searchQuery)
+        return;
+    m_searchQuery = query;
+    emit filterChanged();
+    rebuildFilteredEntries();
+}
+
+void Backend::setTagFilter(const QString &tag) {
+    const QString normalized = (m_tagFilter == tag) ? QString() : tag;
+    if (normalized == m_tagFilter)
+        return;
+    m_tagFilter = normalized;
+    emit filterChanged();
+    rebuildFilteredEntries();
+}
+
+void Backend::setQuickFilter(const QString &filter) {
+    if (filter == m_quickFilter)
+        return;
+    m_quickFilter = filter;
+    emit filterChanged();
+    rebuildFilteredEntries();
+}
+
+void Backend::reload() {
+    m_journals = m_storage.listJournals();
+    if (!m_activeJournal.isEmpty() && !m_journals.contains(m_activeJournal))
+        m_activeJournal.clear();
+
+    m_allEntries = m_storage.loadAllEntries();
+
+    // Compute per-journal counts, tag counts, and streaks.
+    m_journalCounts.clear();
+    QHash<QString, int> tagCounts;
+    for (const JournalEntry &e : m_allEntries) {
+        m_journalCounts[e.journal] = m_journalCounts.value(e.journal).toInt() + 1;
+        for (const QString &tag : e.tags)
+            tagCounts[tag] = tagCounts.value(tag) + 1;
+    }
+
+    QList<QPair<QString, int>> sortedTags;
+    for (auto it = tagCounts.cbegin(); it != tagCounts.cend(); ++it)
+        sortedTags.append({it.key(), it.value()});
+    std::sort(sortedTags.begin(), sortedTags.end(), [](const auto &a, const auto &b) {
+        if (a.second != b.second)
+            return a.second > b.second;
+        return a.first.compare(b.first, Qt::CaseInsensitive) < 0;
+    });
+
+    m_allTags.clear();
+    for (const auto &pair : sortedTags) {
+        QVariantMap item;
+        item.insert("name", pair.first);
+        item.insert("count", pair.second);
+        m_allTags.append(item);
+    }
+
+    // Streaks follow the active journal when filtered, or all journals when viewing All.
+    QList<JournalEntry> streakScope;
+    if (m_activeJournal.isEmpty()) {
+        streakScope = m_allEntries;
+    } else {
+        for (const JournalEntry &e : m_allEntries) {
+            if (e.journal == m_activeJournal)
+                streakScope.append(e);
+        }
+    }
+    m_streaks = Storage::computeStreaks(streakScope);
+    m_notifier.setJournaledToday(m_streaks.journaledToday);
+
+    rebuildFilteredEntries();
+
+    if (m_hasSelection) {
+        const auto it = std::find_if(m_allEntries.cbegin(), m_allEntries.cend(),
+                                     [this](const JournalEntry &e) { return e.id == m_current.id; });
+        if (it != m_allEntries.cend()) {
+            m_current = *it;
+            emit selectionChanged();
+        } else {
+            m_hasSelection = false;
+            m_current = {};
+            emit selectionChanged();
+        }
+    } else if (!m_filteredEntries.isEmpty()) {
+        selectEntry(m_filteredEntries.first().toMap().value("id").toString());
+    }
+
+    emit libraryChanged();
+}
+
+void Backend::rebuildFilteredEntries() {
+    m_filteredEntries.clear();
+    const QDate today = QDate::currentDate();
+    const QString query = m_searchQuery.trimmed().toLower();
+
+    for (const JournalEntry &e : m_allEntries) {
+        if (!m_activeJournal.isEmpty() && e.journal != m_activeJournal)
+            continue;
+
+        if (m_quickFilter == "today" && e.dateTime.date() != today)
+            continue;
+        if (m_quickFilter == "onthisday" &&
+            (e.dateTime.date().month() != today.month() || e.dateTime.date().day() != today.day()))
+            continue;
+        if (m_quickFilter == "media" && e.assets.isEmpty())
+            continue;
+
+        if (!m_tagFilter.isEmpty()) {
+            bool hasTag = false;
+            for (const QString &t : e.tags) {
+                if (t.compare(m_tagFilter, Qt::CaseInsensitive) == 0) {
+                    hasTag = true;
+                    break;
+                }
+            }
+            if (!hasTag)
+                continue;
+        }
+
+        if (!query.isEmpty()) {
+            const bool matches =
+                e.title.toLower().contains(query) ||
+                e.body.toLower().contains(query) ||
+                e.location.toLower().contains(query) ||
+                e.weather.toLower().contains(query) ||
+                e.tags.join(' ').toLower().contains(query);
+            if (!matches)
+                continue;
+        }
+
+        QVariantMap map;
+        map.insert("id", e.id);
+        map.insert("journal", e.journal);
+        map.insert("title", e.title);
+        map.insert("dayNumber", e.dateTime.toString("dd"));
+        map.insert("dayShort", e.dateTime.toString("ddd"));
+        map.insert("monthYear", e.dateTime.toString("MMM yyyy"));
+        map.insert("timeText", e.dateTime.toString("HH:mm"));
+        map.insert("dateGroup", e.dateTime.toString("MMMM yyyy"));
+        map.insert("moonEmoji", e.moonEmoji);
+        map.insert("moonPhase", e.moonPhase);
+        map.insert("weather", e.weather);
+        map.insert("location", e.location);
+        map.insert("tags", e.tags);
+        map.insert("hasAssets", !e.assets.isEmpty());
+        map.insert("thumbnailUrl", e.thumbnailPath.isEmpty() ? QString() : QUrl::fromLocalFile(e.thumbnailPath).toString());
+
+        QString excerpt = e.body;
+        excerpt.replace(QRegularExpression("!\\[[^\\]]*\\]\\([^\\)]*\\)"), " ");
+        excerpt.replace(QRegularExpression("[#*`_>\\-]+"), " ");
+        excerpt = excerpt.simplified();
+        if (excerpt.size() > 130)
+            excerpt = excerpt.left(127).trimmed() + "...";
+        map.insert("excerpt", excerpt);
+
+        m_filteredEntries.append(map);
+    }
+
+    emit libraryChanged();
+}
+
+void Backend::newEntry() {
+    if (m_dirty && m_hasSelection)
+        saveCurrentEntry();
+
+    const QString targetJournal = !m_activeJournal.isEmpty() ? m_activeJournal
+                                : !m_journals.isEmpty() ? m_journals.first()
+                                : QStringLiteral("Personal");
+
+    QString err;
+    JournalEntry created = m_storage.createEntry(targetJournal, QDateTime::currentDateTime(), {}, &err);
+    if (created.filePath.isEmpty()) {
+        setStatus(err.isEmpty() ? tr("Failed to create entry.") : err);
+        return;
+    }
+
+    if (!m_defaultLocation.isEmpty() && !std::isnan(m_defaultLatitude) && !std::isnan(m_defaultLongitude)) {
+        created.location = m_defaultLocation;
+        created.latitude = m_defaultLatitude;
+        created.longitude = m_defaultLongitude;
+        m_storage.saveEntry(created);
+    }
+
+    m_current = created;
+    m_hasSelection = true;
+    markDirty(false);
+    reload();
+    selectEntry(created.id);
+
+    if (m_streaks.currentStreak > m_lastNotifiedMilestone && isMilestoneStreak(m_streaks.currentStreak)) {
+        m_lastNotifiedMilestone = m_streaks.currentStreak;
+        m_notifier.sendNotification(
+            tr("Streak Milestone!"),
+            tr("You have journaled for %1 consecutive days.").arg(m_streaks.currentStreak));
+    }
+
+    if (m_autoFetchWeather) {
+        if (!std::isnan(m_current.latitude) && !std::isnan(m_current.longitude)) {
+            fetchWeatherForEntry();
+        } else {
+            detectLocationForEntry();
+        }
+    }
+
+    setStatus(tr("Created %1").arg(QFileInfo(created.filePath).fileName()));
+}
+
+void Backend::selectEntry(const QString &id) {
+    if (m_hasSelection && m_current.id == id)
+        return;
+    if (m_dirty && m_hasSelection)
+        saveCurrentEntry();
+
+    const auto it = std::find_if(m_allEntries.cbegin(), m_allEntries.cend(),
+                                 [&id](const JournalEntry &e) { return e.id == id; });
+    if (it == m_allEntries.cend())
+        return;
+
+    m_current = *it;
+    m_hasSelection = true;
+    markDirty(false);
+    emit selectionChanged();
+}
+
+void Backend::updateTitle(const QString &title) {
+    if (!m_hasSelection || m_current.title == title)
+        return;
+    m_current.title = title;
+    emit selectionChanged();
+    markDirty(true);
+    scheduleAutosave();
+}
+
+void Backend::updateBody(const QString &body) {
+    if (!m_hasSelection || m_current.body == body)
+        return;
+    m_current.body = body;
+    emit selectionChanged();
+    markDirty(true);
+    scheduleAutosave();
+}
+
+bool Backend::updateDateTimeStrings(const QString &dateStr, const QString &timeStr) {
+    if (!m_hasSelection)
+        return false;
+    const QDate d = QDate::fromString(dateStr.trimmed(), "yyyy-MM-dd");
+    const QTime t = QTime::fromString(timeStr.trimmed(), "HH:mm");
+    if (!d.isValid() || !t.isValid()) {
+        setStatus(tr("Use YYYY-MM-DD and HH:MM format for date and time."));
+        return false;
+    }
+
+    m_current.dateTime = QDateTime(d, t);
+    applyMoonForCurrentDate();
+    emit selectionChanged();
+    markDirty(true);
+    return saveCurrentEntry();
+}
+
+void Backend::updateLocation(const QString &label, double latitude, double longitude) {
+    if (!m_hasSelection)
+        return;
+    m_current.location = label.trimmed();
+    m_current.latitude = latitude;
+    m_current.longitude = longitude;
+    emit selectionChanged();
+    markDirty(true);
+    scheduleAutosave();
+}
+
+void Backend::updateWeather(const QString &weatherText) {
+    if (!m_hasSelection)
+        return;
+    m_current.weather = weatherText.trimmed();
+    emit selectionChanged();
+    markDirty(true);
+    scheduleAutosave();
+}
+
+void Backend::addTag(const QString &tag) {
+    if (!m_hasSelection)
+        return;
+    QString clean = tag.trimmed();
+    if (clean.startsWith('#'))
+        clean.remove(0, 1);
+    if (clean.isEmpty())
+        return;
+    for (const QString &existing : m_current.tags) {
+        if (existing.compare(clean, Qt::CaseInsensitive) == 0)
+            return;
+    }
+    m_current.tags.append(clean);
+    emit selectionChanged();
+    markDirty(true);
+    scheduleAutosave();
+}
+
+void Backend::removeTag(const QString &tag) {
+    if (!m_hasSelection)
+        return;
+    m_current.tags.removeAll(tag);
+    emit selectionChanged();
+    markDirty(true);
+    scheduleAutosave();
+}
+
+void Backend::moveEntryToJournal(const QString &journal) {
+    if (!m_hasSelection || journal.isEmpty() || journal == m_current.journal)
+        return;
+    m_current.journal = journal;
+    markDirty(true);
+    saveCurrentEntry();
+}
+
+bool Backend::saveCurrentEntry() {
+    m_autosaveTimer.stop();
+    if (!m_hasSelection)
+        return false;
+
+    if (m_current.title.trimmed().isEmpty())
+        m_current.title = Storage::deriveTitle(m_current);
+
+    QString err;
+    if (!m_storage.saveEntry(m_current, &err)) {
+        setStatus(err.isEmpty() ? tr("Failed to save entry.") : err);
+        return false;
+    }
+
+    markDirty(false);
+    reload();
+    emit selectionChanged();
+    setStatus(tr("Saved %1").arg(QFileInfo(m_current.filePath).fileName()));
+    return true;
+}
+
+bool Backend::deleteCurrentEntry() {
+    m_autosaveTimer.stop();
+    if (!m_hasSelection)
+        return false;
+
+    QString err;
+    if (!m_storage.deleteEntry(m_current, &err)) {
+        setStatus(err);
+        return false;
+    }
+
+    m_hasSelection = false;
+    m_current = {};
+    markDirty(false);
+    reload();
+    setStatus(tr("Entry deleted."));
+    return true;
+}
+
+bool Backend::createJournal(const QString &name) {
+    QString err;
+    if (!m_storage.createJournal(name, &err)) {
+        setStatus(err);
+        return false;
+    }
+    const QString clean = Storage::sanitizeJournalName(name);
+    reload();
+    setActiveJournal(clean);
+    setStatus(tr("Created journal \"%1\"").arg(clean));
+    return true;
+}
+
+void Backend::chooseDataRoot() {
+    if (!m_filePicker) {
+        setStatus(tr("File picker is unavailable."));
+        return;
+    }
+    m_filePicker->openDirectory(tr("Choose Journal Storage Folder"), [this](const QString &path, const QString &err) {
+        if (!err.isEmpty()) {
+            setStatus(err);
+            return;
+        }
+        if (!path.isEmpty())
+            setDataRoot(path);
+    });
+}
+
+void Backend::attachImageDialog() {
+    if (!m_hasSelection || !m_filePicker)
+        return;
+    m_filePicker->openFile(
+        tr("Attach Image"),
+        {"image/png", "image/jpeg", "image/webp", "image/gif"},
+        [this](const QString &path, const QString &err) {
+            if (!err.isEmpty()) {
+                setStatus(err);
+                return;
+            }
+            if (!path.isEmpty())
+                attachFileFromPath(path);
+        });
+}
+
+void Backend::attachPdfDialog() {
+    if (!m_hasSelection || !m_filePicker)
+        return;
+    m_filePicker->openFile(
+        tr("Attach PDF"),
+        {"application/pdf"},
+        [this](const QString &path, const QString &err) {
+            if (!err.isEmpty()) {
+                setStatus(err);
+                return;
+            }
+            if (!path.isEmpty())
+                attachFileFromPath(path);
+        });
+}
+
+bool Backend::attachFileFromPath(const QString &path) {
+    if (!m_hasSelection)
+        return false;
+
+    QString localPath = path;
+    if (localPath.startsWith("file://"))
+        localPath = QUrl(localPath).toLocalFile();
+
+    const QFileInfo fi(localPath);
+    if (!fi.exists()) {
+        setStatus(tr("File not found: %1").arg(localPath));
+        return false;
+    }
+
+    QString err;
+    const QString ext = fi.suffix().toLower();
+    if (ext == "pdf") {
+        const QString rel = m_storage.attachPdf(m_current, localPath, &err);
+        if (rel.isEmpty()) {
+            setStatus(err);
+            return false;
+        }
+        const QString snippet = QString("\n[%1](%2)\n").arg(fi.fileName(), rel);
+        m_current.body += snippet;
+        emit insertMarkdownSnippet(snippet);
+        saveCurrentEntry();
+        setStatus(tr("Attached PDF to Assets."));
+        return true;
+    }
+
+    const qint64 beforeBytes = fi.size();
+    const QString rel = m_storage.attachCompressedImage(m_current, localPath, m_maxImageDimension, m_jpegQuality, &err);
+    if (rel.isEmpty()) {
+        setStatus(err);
+        return false;
+    }
+
+    const QString absDest = QFileInfo(m_current.filePath).dir().filePath(rel);
+    const qint64 afterBytes = QFileInfo(absDest).size();
+    const QString snippet = QString("\n![%1](%2)\n").arg(fi.completeBaseName(), rel);
+    m_current.body += snippet;
+    emit insertMarkdownSnippet(snippet);
+    saveCurrentEntry();
+    setStatus(tr("Compressed image (%1 KB -> %2 KB) into Assets.")
+                  .arg(std::max<qint64>(1, beforeBytes / 1024))
+                  .arg(std::max<qint64>(1, afterBytes / 1024)));
+    return true;
+}
+
+void Backend::openAsset(const QString &relativeAssetPath) {
+    if (!m_hasSelection)
+        return;
+    const QString abs = QFileInfo(m_current.filePath).dir().filePath(relativeAssetPath);
+    if (QFileInfo::exists(abs))
+        QDesktopServices::openUrl(QUrl::fromLocalFile(abs));
+}
+
+void Backend::detectLocationForEntry() {
+    m_pendingLocationEntryId = m_hasSelection ? m_current.id : QString();
+    m_weather.detectLocation();
+}
+
+void Backend::searchLocations(const QString &query) {
+    m_weather.searchLocations(query);
+}
+
+void Backend::fetchWeatherForEntry() {
+    if (!m_hasSelection)
+        return;
+    double lat = m_current.latitude;
+    double lon = m_current.longitude;
+    if (std::isnan(lat) || std::isnan(lon)) {
+        lat = m_defaultLatitude;
+        lon = m_defaultLongitude;
+    }
+    if (std::isnan(lat) || std::isnan(lon)) {
+        setStatus(tr("Set or detect a location first to fetch weather."));
+        return;
+    }
+    m_pendingWeatherEntryId = m_current.id;
+    m_weather.fetchWeather(lat, lon, m_current.dateTime);
+}
+
+void Backend::sendTestNotification() {
+    if (m_notifier.sendNotification(
+            tr("MyJournal Reminder"),
+            tr("Current streak: %1 days. Keep writing!").arg(m_streaks.currentStreak))) {
+        setStatus(tr("Sent desktop notification."));
+    }
+}
+
+void Backend::triggerRclonePush() {
+    m_rclone.push(m_storage.rootDir(), m_rcloneRemote);
+}
+
+void Backend::triggerRclonePull() {
+    m_rclone.pull(m_storage.rootDir(), m_rcloneRemote);
+}
+
+void Backend::setThemePreset(const QString &preset) {
+    if (!m_theme)
+        return;
+    m_theme->setPreset(preset);
+    m_settings.setValue("ui/themePreset", m_theme->preset());
+}
+
+QString Backend::selectedPreviewMarkdown() const {
+    if (!m_hasSelection)
+        return {};
+    QString md = m_current.body;
+    const QDir entryDir = QFileInfo(m_current.filePath).dir();
+    static const QRegularExpression relAssetRe(R"re(\((Assets/[^\)]+)\))re");
+    int offset = 0;
+    QString out;
+    auto it = relAssetRe.globalMatch(md);
+    while (it.hasNext()) {
+        const auto m = it.next();
+        out += md.mid(offset, m.capturedStart(1) - offset);
+        const QString abs = QDir::cleanPath(entryDir.filePath(m.captured(1)));
+        out += QUrl::fromLocalFile(abs).toString();
+        offset = m.capturedEnd(1);
+    }
+    out += md.mid(offset);
+    return out;
+}
+
+QVariantList Backend::selectedAssets() const {
+    QVariantList list;
+    if (!m_hasSelection)
+        return list;
+    const QDir entryDir = QFileInfo(m_current.filePath).dir();
+    for (const QString &rel : m_current.assets) {
+        const QString abs = QDir::cleanPath(entryDir.filePath(rel));
+        QVariantMap item;
+        item.insert("relativePath", rel);
+        item.insert("fileName", QFileInfo(rel).fileName());
+        item.insert("fileUrl", QUrl::fromLocalFile(abs).toString());
+        item.insert("isPdf", QFileInfo(rel).suffix().toLower() == "pdf");
+        item.insert("exists", QFileInfo::exists(abs));
+        list.append(item);
+    }
+    return list;
+}
+
+int Backend::selectedWordCount() const {
+    if (!m_hasSelection || m_current.body.trimmed().isEmpty())
+        return 0;
+    return m_current.body.split(QRegularExpression("\\s+"), Qt::SkipEmptyParts).size();
+}
+
+void Backend::setMaxImageDimension(int dim) {
+    const int clamped = std::clamp(dim, 640, 4096);
+    if (clamped == m_maxImageDimension)
+        return;
+    m_maxImageDimension = clamped;
+    m_settings.setValue("media/maxImageDimension", m_maxImageDimension);
+    emit settingsChanged();
+}
+
+void Backend::setJpegQuality(int quality) {
+    const int clamped = std::clamp(quality, 40, 95);
+    if (clamped == m_jpegQuality)
+        return;
+    m_jpegQuality = clamped;
+    m_settings.setValue("media/jpegQuality", m_jpegQuality);
+    emit settingsChanged();
+}
+
+void Backend::setAutoFetchWeather(bool enabled) {
+    if (enabled == m_autoFetchWeather)
+        return;
+    m_autoFetchWeather = enabled;
+    m_settings.setValue("weather/autoFetch", m_autoFetchWeather);
+    emit settingsChanged();
+}
+
+void Backend::setReminderEnabled(bool enabled) {
+    if (enabled == m_reminderEnabled)
+        return;
+    m_reminderEnabled = enabled;
+    m_settings.setValue("notifications/enabled", m_reminderEnabled);
+    m_notifier.setReminder(m_reminderEnabled, m_reminderTime);
+    emit settingsChanged();
+}
+
+void Backend::setReminderTime(const QString &hhmm) {
+    if (hhmm == m_reminderTime)
+        return;
+    m_reminderTime = hhmm;
+    m_settings.setValue("notifications/time", m_reminderTime);
+    m_notifier.setReminder(m_reminderEnabled, m_reminderTime);
+    emit settingsChanged();
+}
+
+void Backend::setRcloneRemote(const QString &remote) {
+    if (remote.trimmed() == m_rcloneRemote)
+        return;
+    m_rcloneRemote = remote.trimmed();
+    m_settings.setValue("cloud/rcloneRemote", m_rcloneRemote);
+    emit settingsChanged();
+}
+
+void Backend::setStatus(const QString &msg) {
+    m_statusMessage = msg;
+    emit statusChanged();
+}
+
+void Backend::scheduleAutosave() {
+    m_autosaveTimer.start();
+}
+
+void Backend::markDirty(bool dirty) {
+    if (dirty == m_dirty)
+        return;
+    m_dirty = dirty;
+    emit dirtyChanged();
+}
+
+void Backend::applyMoonForCurrentDate() {
+    const MoonInfo moon = MoonPhase::calculate(m_current.dateTime);
+    m_current.moonPhase = moon.phaseName;
+    m_current.moonEmoji = moon.emoji;
+    m_current.moonIllumination = moon.illumination;
+}
+
+bool Backend::isMilestoneStreak(int streak) const {
+    return streak == 3 || streak == 7 || streak == 14 || streak == 30 || streak == 60 || streak == 100 || streak == 365;
+}
