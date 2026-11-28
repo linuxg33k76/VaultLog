@@ -74,14 +74,20 @@ PortalFilePicker::PortalFilePicker(QObject *parent) : FilePicker(parent) {
 }
 
 void PortalFilePicker::openFile(const QString &title, const QStringList &mimeFilters, Callback cb) {
-    invokeOpen(title, false, mimeFilters, std::move(cb));
+    invokeChooser(QStringLiteral("OpenFile"), title, false, {}, mimeFilters, std::move(cb));
 }
 
 void PortalFilePicker::openDirectory(const QString &title, Callback cb) {
-    invokeOpen(title, true, {}, std::move(cb));
+    invokeChooser(QStringLiteral("OpenFile"), title, true, {}, {}, std::move(cb));
 }
 
-void PortalFilePicker::invokeOpen(const QString &title, bool directory, const QStringList &mimeFilters, Callback cb) {
+void PortalFilePicker::saveFile(const QString &title, const QString &suggestedName,
+                                const QStringList &mimeFilters, Callback cb) {
+    invokeChooser(QStringLiteral("SaveFile"), title, false, suggestedName, mimeFilters, std::move(cb));
+}
+
+void PortalFilePicker::invokeChooser(const QString &method, const QString &title, bool directory,
+                                   const QString &suggestedName, const QStringList &mimeFilters, Callback cb) {
     QDBusInterface portal(
         "org.freedesktop.portal.Desktop",
         "/org/freedesktop/portal/desktop",
@@ -119,6 +125,8 @@ void PortalFilePicker::invokeOpen(const QString &title, bool directory, const QS
     options.insert("modal", true);
     if (directory)
         options.insert("directory", true);
+    if (!suggestedName.isEmpty())
+        options.insert("current_name", suggestedName);
 
     if (!mimeFilters.isEmpty()) {
         PortalFilter filter;
@@ -134,7 +142,7 @@ void PortalFilePicker::invokeOpen(const QString &title, bool directory, const QS
     if (!windows.isEmpty() && windows.first()->winId() != 0)
         parentWindow = QString("x11:%1").arg(windows.first()->winId(), 0, 16);
 
-    QDBusReply<QDBusObjectPath> reply = portal.call("OpenFile", parentWindow, title, options);
+    QDBusReply<QDBusObjectPath> reply = portal.call(method, parentWindow, title, options);
     if (!reply.isValid()) {
         auto callback = std::move(m_pending);
         m_pending = nullptr;

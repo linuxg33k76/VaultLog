@@ -58,6 +58,8 @@ Rectangle {
                         { key: "Ctrl + N", desc: qsTr("New journal entry") },
                         { key: "Ctrl + S", desc: qsTr("Save current entry") },
                         { key: "Ctrl + E", desc: qsTr("Cycle Edit / Split / Preview") },
+                        { key: "Ctrl + M", desc: qsTr("Toggle Map View") },
+                        { key: "Ctrl + P", desc: qsTr("Print / Export to PDF") },
                         { key: "Ctrl + F", desc: qsTr("Focus search bar") },
                         { key: "Ctrl + ,", desc: qsTr("Open Settings") },
                         { key: "F1 / ?", desc: qsTr("Show or hide this help") },

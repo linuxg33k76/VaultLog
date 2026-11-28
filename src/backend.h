@@ -24,6 +24,8 @@ class Backend : public QObject {
     Q_PROPERTY(QString tagFilter READ tagFilter WRITE setTagFilter NOTIFY filterChanged)
     Q_PROPERTY(QString quickFilter READ quickFilter WRITE setQuickFilter NOTIFY filterChanged)
     Q_PROPERTY(QVariantList entries READ entries NOTIFY libraryChanged)
+    Q_PROPERTY(QVariantList mapEntries READ mapEntries NOTIFY libraryChanged)
+    Q_PROPERTY(QVariantList journalEntriesChronological READ journalEntriesChronological NOTIFY libraryChanged)
     Q_PROPERTY(QVariantList allTags READ allTags NOTIFY libraryChanged)
     Q_PROPERTY(QVariantMap journalCounts READ journalCounts NOTIFY libraryChanged)
 
@@ -65,6 +67,7 @@ class Backend : public QObject {
     Q_PROPERTY(QString reminderTime READ reminderTime WRITE setReminderTime NOTIFY settingsChanged)
     Q_PROPERTY(QString rcloneRemote READ rcloneRemote WRITE setRcloneRemote NOTIFY settingsChanged)
     Q_PROPERTY(QString statusMessage READ statusMessage NOTIFY statusChanged)
+    Q_PROPERTY(QString importExportMessage READ importExportMessage NOTIFY importExportMessageChanged)
     Q_PROPERTY(bool isBusy READ isBusy NOTIFY busyChanged)
     Q_PROPERTY(QVariantList locationResults READ locationResults NOTIFY locationResultsChanged)
     Q_PROPERTY(QObject *rclone READ rclone CONSTANT)
@@ -93,6 +96,8 @@ public:
     void setQuickFilter(const QString &filter);
 
     QVariantList entries() const { return m_filteredEntries; }
+    QVariantList mapEntries() const { return m_mapEntries; }
+    QVariantList journalEntriesChronological() const { return m_chronologicalEntries; }
     QVariantList allTags() const { return m_allTags; }
     QVariantMap journalCounts() const { return m_journalCounts; }
 
@@ -138,6 +143,7 @@ public:
     void setRcloneRemote(const QString &remote);
 
     QString statusMessage() const { return m_statusMessage; }
+    QString importExportMessage() const { return m_importExportMessage; }
     bool isBusy() const { return m_weather.busy() || m_rclone.syncing(); }
     QVariantList locationResults() const { return m_locationResults; }
     QObject *rclone() { return &m_rclone; }
@@ -172,6 +178,22 @@ public:
     Q_INVOKABLE void triggerRclonePull();
     Q_INVOKABLE void setThemePreset(const QString &preset);
 
+    // Phase 2: Import, Export, PDF
+    Q_INVOKABLE void importObsidianDialog(const QString &targetJournal);
+    Q_INVOKABLE bool importObsidianPath(const QString &vaultDir, const QString &targetJournal);
+    Q_INVOKABLE void importDayOneDialog(const QString &targetJournal);
+    Q_INVOKABLE bool importDayOnePath(const QString &sourcePath, const QString &targetJournal);
+    Q_INVOKABLE void exportDayOneDialog(const QString &journalFilter);
+    Q_INVOKABLE bool exportDayOnePath(const QString &journalFilter, const QString &outputZipPath);
+    Q_INVOKABLE void exportPdfDialog(const QString &journalFilter, const QString &scopeMode,
+                                        const QString &fromDateStr, const QString &toDateStr,
+                                        const QString &startId, const QString &endId,
+                                        bool pageBreakPerEntry);
+    Q_INVOKABLE bool exportPdfPath(const QString &journalFilter, const QString &scopeMode,
+                                   const QString &fromDateStr, const QString &toDateStr,
+                                   const QString &startId, const QString &endId,
+                                   bool pageBreakPerEntry, const QString &outputPdfPath);
+
 signals:
     void settingsChanged();
     void libraryChanged();
@@ -179,6 +201,7 @@ signals:
     void selectionChanged();
     void dirtyChanged();
     void statusChanged();
+    void importExportMessageChanged();
     void busyChanged();
     void locationResultsChanged();
     void insertMarkdownSnippet(const QString &snippet);
@@ -202,6 +225,8 @@ private:
     QStringList m_journals;
     QList<JournalEntry> m_allEntries;
     QVariantList m_filteredEntries;
+    QVariantList m_mapEntries;
+    QVariantList m_chronologicalEntries;
     QVariantList m_allTags;
     QVariantMap m_journalCounts;
     StreakStats m_streaks;
@@ -227,6 +252,7 @@ private:
     double m_defaultLongitude = std::numeric_limits<double>::quiet_NaN();
 
     QString m_statusMessage;
+    QString m_importExportMessage;
     QVariantList m_locationResults;
     QString m_pendingWeatherEntryId;
     QString m_pendingLocationEntryId;

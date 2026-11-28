@@ -1,5 +1,7 @@
 #include "backend.h"
+#include "importexport.h"
 #include "moonphase.h"
+#include "pdfexporter.h"
 
 #include <QDesktopServices>
 #include <QDir>
@@ -221,12 +223,44 @@ void Backend::reload() {
 
 void Backend::rebuildFilteredEntries() {
     m_filteredEntries.clear();
+    m_mapEntries.clear();
+    m_chronologicalEntries.clear();
     const QDate today = QDate::currentDate();
     const QString query = m_searchQuery.trimmed().toLower();
+
+    // Build chronological file list for PDF file-range selection (respecting activeJournal if set, or all).
+    QList<JournalEntry> chrono = m_allEntries;
+    std::sort(chrono.begin(), chrono.end(), [](const JournalEntry &a, const JournalEntry &b) {
+        if (a.dateTime != b.dateTime)
+            return a.dateTime < b.dateTime;
+        return a.id < b.id;
+    });
+    for (const JournalEntry &e : chrono) {
+        QVariantMap item;
+        item.insert("id", e.id);
+        item.insert("journal", e.journal);
+        item.insert("label", QString("%1 — %2").arg(QFileInfo(e.filePath).fileName(), e.title));
+        m_chronologicalEntries.append(item);
+    }
 
     for (const JournalEntry &e : m_allEntries) {
         if (!m_activeJournal.isEmpty() && e.journal != m_activeJournal)
             continue;
+
+        if (!std::isnan(e.latitude) && !std::isnan(e.longitude)) {
+            QVariantMap pin;
+            pin.insert("id", e.id);
+            pin.insert("title", e.title);
+            pin.insert("journal", e.journal);
+            pin.insert("dateText", e.dateTime.toString("yyyy-MM-dd HH:mm"));
+            pin.insert("location", e.location);
+            pin.insert("weather", e.weather);
+            pin.insert("moonEmoji", e.moonEmoji);
+            pin.insert("latitude", e.latitude);
+            pin.insert("longitude", e.longitude);
+            pin.insert("thumbnailUrl", e.thumbnailPath.isEmpty() ? QString() : QUrl::fromLocalFile(e.thumbnailPath).toString());
+            m_mapEntries.append(pin);
+        }
 
         if (m_quickFilter == "today" && e.dateTime.date() != today)
             continue;
@@ -647,6 +681,146 @@ void Backend::setThemePreset(const QString &preset) {
         return;
     m_theme->setPreset(preset);
     m_settings.setValue("ui/themePreset", m_theme->preset());
+}
+
+void Backend::importObsidianDialog(const QString &targetJournal) {
+    if (!m_filePicker) {
+        setStatus(tr("File picker is unavailable."));
+        return;
+    }
+    m_filePicker->openDirectory(tr("Select Obsidian Vault Folder"), [this, targetJournal](const QString &path, const QString &err) {
+        if (!err.isEmpty()) {
+            m_importExportMessage = err;
+            emit importExportMessageChanged();
+            setStatus(err);
+            return;
+        }
+        if (!path.isEmpty())
+            importObsidianPath(path, targetJournal);
+    });
+}
+
+bool Backend::importObsidianPath(const QString &vaultDir, const QString &targetJournal) {
+    const ImportExportResult res = ImportExport::importObsidianVault(m_storage, vaultDir, targetJournal);
+    m_importExportMessage = res.ok ? res.summary : res.error;
+    emit importExportMessageChanged();
+    setStatus(m_importExportMessage);
+    if (res.ok)
+        reload();
+    return res.ok;
+}
+
+void Backend::importDayOneDialog(const QString &targetJournal) {
+    if (!m_filePicker) {
+        setStatus(tr("File picker is unavailable."));
+        return;
+    }
+    m_filePicker->openFile(
+        tr("Select DayOne Export (.zip or Journal.json)"),
+        {"application/zip", "application/json"},
+        [this, targetJournal](const QString &path, const QString &err) {
+            if (!err.isEmpty()) {
+                m_importExportMessage = err;
+                emit importExportMessageChanged();
+                setStatus(err);
+                return;
+            }
+            if (!path.isEmpty())
+                importDayOnePath(path, targetJournal);
+        });
+}
+
+bool Backend::importDayOnePath(const QString &sourcePath, const QString &targetJournal) {
+    const ImportExportResult res = ImportExport::importDayOne(m_storage, sourcePath, targetJournal);
+    m_importExportMessage = res.ok ? res.summary : res.error;
+    emit importExportMessageChanged();
+    setStatus(m_importExportMessage);
+    if (res.ok)
+        reload();
+    return res.ok;
+}
+
+void Backend::exportDayOneDialog(const QString &journalFilter) {
+    if (!m_filePicker) {
+        setStatus(tr("File picker is unavailable."));
+        return;
+    }
+    const QString name = (journalFilter.isEmpty() ? QStringLiteral("MyJournal") : journalFilter) + "-DayOne.zip";
+    m_filePicker->saveFile(
+        tr("Export DayOne Archive"),
+        name,
+        {"application/zip"},
+        [this, journalFilter](const QString &path, const QString &err) {
+            if (!err.isEmpty()) {
+                m_importExportMessage = err;
+                emit importExportMessageChanged();
+                setStatus(err);
+                return;
+            }
+            if (!path.isEmpty())
+                exportDayOnePath(journalFilter, path);
+        });
+}
+
+bool Backend::exportDayOnePath(const QString &journalFilter, const QString &outputZipPath) {
+    QList<JournalEntry> scoped;
+    for (const JournalEntry &e : m_allEntries) {
+        if (journalFilter.isEmpty() || e.journal == journalFilter)
+            scoped.append(e);
+    }
+    const ImportExportResult res = ImportExport::exportToDayOne(scoped, outputZipPath);
+    m_importExportMessage = res.ok ? res.summary : res.error;
+    emit importExportMessageChanged();
+    setStatus(m_importExportMessage);
+    return res.ok;
+}
+
+void Backend::exportPdfDialog(const QString &journalFilter, const QString &scopeMode,
+                              const QString &fromDateStr, const QString &toDateStr,
+                              const QString &startId, const QString &endId,
+                              bool pageBreakPerEntry) {
+    if (!m_filePicker) {
+        setStatus(tr("File picker is unavailable."));
+        return;
+    }
+    const QString name = (journalFilter.isEmpty() ? QStringLiteral("MyJournal") : journalFilter) + ".pdf";
+    m_filePicker->saveFile(
+        tr("Export Journal to PDF"),
+        name,
+        {"application/pdf"},
+        [=](const QString &path, const QString &err) {
+            if (!err.isEmpty()) {
+                m_importExportMessage = err;
+                emit importExportMessageChanged();
+                setStatus(err);
+                return;
+            }
+            if (!path.isEmpty())
+                exportPdfPath(journalFilter, scopeMode, fromDateStr, toDateStr, startId, endId, pageBreakPerEntry, path);
+        });
+}
+
+bool Backend::exportPdfPath(const QString &journalFilter, const QString &scopeMode,
+                            const QString &fromDateStr, const QString &toDateStr,
+                            const QString &startId, const QString &endId,
+                            bool pageBreakPerEntry, const QString &outputPdfPath) {
+    const QDate fromD = QDate::fromString(fromDateStr.trimmed(), "yyyy-MM-dd");
+    const QDate toD = QDate::fromString(toDateStr.trimmed(), "yyyy-MM-dd");
+    const QList<JournalEntry> scoped = PdfExporter::filterEntries(
+        m_allEntries, journalFilter, scopeMode, fromD, toD, startId, endId);
+
+    const QString docTitle = journalFilter.isEmpty() ? QStringLiteral("MyJournal") : journalFilter;
+    QString err;
+    if (!PdfExporter::exportToPdf(scoped, outputPdfPath, docTitle, pageBreakPerEntry, &err)) {
+        m_importExportMessage = err;
+        emit importExportMessageChanged();
+        setStatus(err);
+        return false;
+    }
+    m_importExportMessage = tr("Exported %1 entries to %2").arg(scoped.size()).arg(QFileInfo(outputPdfPath).fileName());
+    emit importExportMessageChanged();
+    setStatus(m_importExportMessage);
+    return true;
 }
 
 QString Backend::selectedPreviewMarkdown() const {

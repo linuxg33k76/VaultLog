@@ -8,7 +8,10 @@
 #include <QtTest>
 
 #include "backend.h"
+#include "importexport.h"
+#include "maptileprovider.h"
 #include "moonphase.h"
+#include "pdfexporter.h"
 #include "storage.h"
 #include "theme.h"
 #include "translator.h"
@@ -244,6 +247,134 @@ private slots:
         backend.setTagFilter("milestone");
         QCOMPARE(backend.entries().size(), 1);
         QCOMPARE(backend.entries().first().toMap().value("title").toString(), QString("Sprint Review"));
+    }
+
+    void pdfExportSupportsFullAndRangeModes()
+    {
+        QTemporaryDir dataDir;
+        Storage storage(dataDir.path());
+        JournalEntry e1 = storage.createEntry("Personal", QDateTime(QDate(2026, 10, 1), QTime(9, 0)), "October entry");
+        JournalEntry e2 = storage.createEntry("Personal", QDateTime(QDate(2026, 11, 10), QTime(10, 0)), "Mid November entry");
+        JournalEntry e3 = storage.createEntry("Personal", QDateTime(QDate(2026, 11, 28), QTime(11, 0)), "Late November entry");
+
+        // Attach an image to e3 to verify image embedding in PDF export.
+        QImage img(400, 300, QImage::Format_RGB32);
+        img.fill(QColor("#336699"));
+        const QString imgSrc = dataDir.filePath("pic.png");
+        QVERIFY(img.save(imgSrc, "PNG"));
+        const QString rel = storage.attachCompressedImage(e3, imgSrc);
+        e3.body += QString("\n![Pic](%1)\n").arg(rel);
+        QVERIFY(storage.saveEntry(e3));
+
+        const QList<JournalEntry> all = storage.loadAllEntries("Personal");
+        QCOMPARE(all.size(), 3);
+
+        // Date range filter
+        const QList<JournalEntry> novOnly = PdfExporter::filterEntries(
+            all, "Personal", "date_range", QDate(2026, 11, 1), QDate(2026, 11, 30), {}, {});
+        QCOMPARE(novOnly.size(), 2);
+
+        // File range filter (e1 to e2)
+        const QList<JournalEntry> fileSlice = PdfExporter::filterEntries(
+            all, "Personal", "file_range", {}, {}, e1.id, e2.id);
+        QCOMPARE(fileSlice.size(), 2);
+
+        // Full PDF output
+        const QString pdfPath = dataDir.filePath("journal.pdf");
+        QString err;
+        QVERIFY2(PdfExporter::exportToPdf(all, pdfPath, "Personal Journal", true, &err), qPrintable(err));
+        QFile pdfFile(pdfPath);
+        QVERIFY(pdfFile.open(QIODevice::ReadOnly));
+        QVERIFY(pdfFile.size() > 1000);
+        QVERIFY(pdfFile.read(5) == "%PDF-");
+    }
+
+    void obsidianImportMigratesMarkdownAndAssets()
+    {
+        QTemporaryDir vaultDir;
+        QTemporaryDir dataDir;
+
+        // Create an Obsidian note with YAML frontmatter and an ![[image]] embed in an Attachments subfolder.
+        QDir(vaultDir.path()).mkpath("Attachments");
+        QDir(vaultDir.path()).mkpath("Daily");
+        QImage pic(800, 600, QImage::Format_RGB32);
+        pic.fill(QColor("#cc6633"));
+        QVERIFY(pic.save(vaultDir.path() + "/Attachments/sunset.png", "PNG"));
+
+        write(vaultDir.path() + "/Daily/2026-09-15.md",
+              "---\ntitle: Autumn Sunset\ndate: 2026-09-15T19:30:00\ntags:\n  - sky\n---\n\nGolden hour!\n![[sunset.png]]\n#evening\n");
+
+        Storage storage(dataDir.path());
+        const ImportExportResult res = ImportExport::importObsidianVault(storage, vaultDir.path(), "ObsidianVault");
+        QVERIFY2(res.ok, qPrintable(res.error));
+        QCOMPARE(res.entryCount, 1);
+        QCOMPARE(res.assetCount, 1);
+
+        const QList<JournalEntry> imported = storage.loadAllEntries("ObsidianVault");
+        QCOMPARE(imported.size(), 1);
+        QCOMPARE(imported.first().title, QString("Autumn Sunset"));
+        QCOMPARE(imported.first().filePath, dataDir.path() + "/ObsidianVault/2026/09/2026-09-15-01.md");
+        QVERIFY(imported.first().tags.contains("sky"));
+        QVERIFY(imported.first().tags.contains("evening"));
+        QCOMPARE(imported.first().assets.size(), 1);
+        QVERIFY(imported.first().assets.first().startsWith("Assets/"));
+        QVERIFY(!imported.first().thumbnailPath.isEmpty());
+    }
+
+    void dayOneExportAndImportRoundTrips()
+    {
+        QTemporaryDir srcDataDir;
+        QTemporaryDir dstDataDir;
+
+        Storage src(srcDataDir.path());
+        JournalEntry entry = src.createEntry(
+            "Travel",
+            QDateTime(QDate(2026, 8, 20), QTime(15, 45), QTimeZone::LocalTime),
+            "Hiked up the pass #mountains");
+        entry.title = "Alpine Pass";
+        entry.location = "Rocky Mountain NP";
+        entry.latitude = 40.3428;
+        entry.longitude = -105.6836;
+        entry.weather = "Clear, 16.5°C";
+        entry.temperatureC = 16.5;
+
+        QImage photo(640, 480, QImage::Format_RGB32);
+        photo.fill(QColor("#228844"));
+        const QString srcPhoto = srcDataDir.filePath("alpine.png");
+        QVERIFY(photo.save(srcPhoto, "PNG"));
+        const QString rel = src.attachCompressedImage(entry, srcPhoto);
+        entry.body += QString("\n![Pass](%1)\n").arg(rel);
+        QVERIFY(src.saveEntry(entry));
+
+        const QString zipPath = srcDataDir.filePath("dayone-export.zip");
+        const ImportExportResult exp = ImportExport::exportToDayOne(src.loadAllEntries("Travel"), zipPath);
+        QVERIFY2(exp.ok, qPrintable(exp.error));
+        QCOMPARE(exp.entryCount, 1);
+        QCOMPARE(exp.assetCount, 1);
+        QVERIFY(QFileInfo::exists(zipPath));
+
+        Storage dst(dstDataDir.path());
+        const ImportExportResult imp = ImportExport::importDayOne(dst, zipPath, "ImportedDayOne");
+        QVERIFY2(imp.ok, qPrintable(imp.error));
+        QCOMPARE(imp.entryCount, 1);
+        QCOMPARE(imp.assetCount, 1);
+
+        const QList<JournalEntry> roundTripped = dst.loadAllEntries("ImportedDayOne");
+        QCOMPARE(roundTripped.size(), 1);
+        QCOMPARE(roundTripped.first().location, QString("Rocky Mountain NP"));
+        QVERIFY(qAbs(roundTripped.first().latitude - 40.3428) < 0.001);
+        QVERIFY(roundTripped.first().tags.contains("mountains"));
+        QCOMPARE(roundTripped.first().assets.size(), 1);
+        QVERIFY(!roundTripped.first().thumbnailPath.isEmpty());
+    }
+
+    void mapTileProviderGeneratesOfflineFallback()
+    {
+        QTemporaryDir cacheDir;
+        MapTileProvider provider(cacheDir.path());
+        const QImage tile = MapTileProvider::fallbackGridTile(3, 1, 2);
+        QCOMPARE(tile.width(), 256);
+        QCOMPARE(tile.height(), 256);
     }
 
 private:

@@ -7,9 +7,12 @@ TEMPLATE = app
 HEADERS += \
     src/backend.h \
     src/filepicker.h \
+    src/importexport.h \
     src/journaltypes.h \
+    src/maptileprovider.h \
     src/moonphase.h \
     src/notifier.h \
+    src/pdfexporter.h \
     src/portalfilepicker.h \
     src/rclonesync.h \
     src/storage.h \
@@ -19,9 +22,12 @@ HEADERS += \
 
 SOURCES += \
     src/backend.cpp \
+    src/importexport.cpp \
     src/main.cpp \
+    src/maptileprovider.cpp \
     src/moonphase.cpp \
     src/notifier.cpp \
+    src/pdfexporter.cpp \
     src/portalfilepicker.cpp \
     src/rclonesync.cpp \
     src/storage.cpp \

@@ -8,6 +8,7 @@
 #include <QUrl>
 
 #include "backend.h"
+#include "maptileprovider.h"
 #include "portalfilepicker.h"
 #include "theme.h"
 #include "translator.h"
@@ -30,6 +31,7 @@ int main(int argc, char *argv[]) {
     Backend backend(&theme, &filePicker);
 
     QQmlApplicationEngine engine;
+    engine.addImageProvider(QStringLiteral("maptile"), new MapTileProvider());
     QObject::connect(&translator, &Translator::changed, &engine, &QQmlEngine::retranslate);
     engine.rootContext()->setContextProperty("translator", &translator);
     engine.rootContext()->setContextProperty("theme", &theme);

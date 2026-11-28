@@ -17,6 +17,7 @@ ApplicationWindow {
     Material.accent: theme.accent
     Material.roundedScale: theme.radius
 
+    property string workspaceMode: "editor" // "editor", "map"
     property string viewMode: "split" // "edit", "split", "preview"
     property bool creatingJournal: false
     property bool addingTag: false
@@ -25,9 +26,11 @@ ApplicationWindow {
         activeFocusItem instanceof TextEdit || activeFocusItem instanceof TextInput
 
     // Keyboard-first shortcuts
-    Shortcut { sequence: "Ctrl+N"; context: Qt.ApplicationShortcut; onActivated: { backend.newEntry(); bodyEditor.forceActiveFocus() } }
+    Shortcut { sequence: "Ctrl+N"; context: Qt.ApplicationShortcut; onActivated: { win.workspaceMode = "editor"; backend.newEntry(); bodyEditor.forceActiveFocus() } }
     Shortcut { sequence: "Ctrl+S"; context: Qt.ApplicationShortcut; onActivated: backend.saveCurrentEntry() }
     Shortcut { sequence: "Ctrl+F"; context: Qt.ApplicationShortcut; onActivated: searchField.forceActiveFocus() }
+    Shortcut { sequence: "Ctrl+M"; context: Qt.ApplicationShortcut; onActivated: win.workspaceMode = (win.workspaceMode === "map" ? "editor" : "map") }
+    Shortcut { sequence: "Ctrl+P"; context: Qt.ApplicationShortcut; onActivated: exportPdfDialog.open() }
     Shortcut { sequence: "Ctrl+,"; context: Qt.ApplicationShortcut; onActivated: settingsDialog.open() }
     Shortcut {
         sequence: "Ctrl+E"
@@ -218,7 +221,7 @@ ApplicationWindow {
                                     Layout.fillWidth: true
                                     height: 28
                                     radius: Math.min(6, Math.max(theme.radius, 3))
-                                    color: backend.quickFilter === modelData.id ? theme.surfaceElevated : "transparent"
+                                    color: (win.workspaceMode === "editor" && backend.quickFilter === modelData.id) ? theme.surfaceElevated : "transparent"
 
                                     RowLayout {
                                         anchors.fill: parent
@@ -227,13 +230,44 @@ ApplicationWindow {
                                         Text {
                                             Layout.fillWidth: true
                                             text: modelData.label
-                                            color: backend.quickFilter === modelData.id ? theme.accent : theme.foreground
+                                            color: (win.workspaceMode === "editor" && backend.quickFilter === modelData.id) ? theme.accent : theme.foreground
                                             font.pixelSize: 12
-                                            font.bold: backend.quickFilter === modelData.id
+                                            font.bold: win.workspaceMode === "editor" && backend.quickFilter === modelData.id
                                         }
                                     }
-                                    TapHandler { onTapped: backend.setQuickFilter(modelData.id) }
+                                    TapHandler {
+                                        onTapped: {
+                                            win.workspaceMode = "editor";
+                                            backend.setQuickFilter(modelData.id);
+                                        }
+                                    }
                                 }
+                            }
+
+                            Rectangle {
+                                Layout.fillWidth: true
+                                height: 28
+                                radius: Math.min(6, Math.max(theme.radius, 3))
+                                color: win.workspaceMode === "map" ? theme.surfaceElevated : "transparent"
+
+                                RowLayout {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: 8
+                                    anchors.rightMargin: 8
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: qsTr("🗺 Map View")
+                                        color: win.workspaceMode === "map" ? theme.accent : theme.foreground
+                                        font.pixelSize: 12
+                                        font.bold: win.workspaceMode === "map"
+                                    }
+                                    Text {
+                                        text: backend.mapEntries.length
+                                        color: theme.muted
+                                        font.pixelSize: 11
+                                    }
+                                }
+                                TapHandler { onTapped: win.workspaceMode = "map" }
                             }
 
                             // Journals
@@ -384,7 +418,28 @@ ApplicationWindow {
 
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: 6
+                        spacing: 4
+
+                        Button {
+                            Layout.fillWidth: true
+                            flat: true
+                            text: qsTr("PDF")
+                            font.pixelSize: 11
+                            onClicked: exportPdfDialog.open()
+                        }
+
+                        Button {
+                            Layout.fillWidth: true
+                            flat: true
+                            text: qsTr("Import/Export")
+                            font.pixelSize: 11
+                            onClicked: importExportDialog.open()
+                        }
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 4
 
                         Button {
                             Layout.fillWidth: true
@@ -474,7 +529,12 @@ ApplicationWindow {
                         delegate: EntryCard {
                             width: entryList.width
                             selected: (modelData ? modelData.id : "") === backend.selectedId
-                            onClicked: if (modelData) backend.selectEntry(modelData.id)
+                            onClicked: {
+                                if (modelData) {
+                                    backend.selectEntry(modelData.id);
+                                    win.workspaceMode = "editor";
+                                }
+                            }
                         }
 
                         ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
@@ -506,18 +566,27 @@ ApplicationWindow {
             Rectangle { Layout.preferredWidth: 1; Layout.fillHeight: true; color: theme.border }
 
             // =========================================================
-            // PANE 3: ENTRY EDITOR & PREVIEW WORKSPACE
+            // PANE 3: ENTRY EDITOR / PREVIEW / MAP WORKSPACE
             // =========================================================
             Rectangle {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 color: theme.background
 
+                MapView {
+                    anchors.fill: parent
+                    visible: win.workspaceMode === "map"
+                    onOpenEntryRequested: function(entryId) {
+                        backend.selectEntry(entryId);
+                        win.workspaceMode = "editor";
+                    }
+                }
+
                 // Empty state when no entry is selected
                 ColumnLayout {
                     anchors.centerIn: parent
                     spacing: 12
-                    visible: !backend.hasSelection
+                    visible: win.workspaceMode === "editor" && !backend.hasSelection
 
                     Text {
                         Layout.alignment: Qt.AlignHCenter
@@ -546,7 +615,7 @@ ApplicationWindow {
                 ColumnLayout {
                     anchors.fill: parent
                     spacing: 0
-                    visible: backend.hasSelection
+                    visible: win.workspaceMode === "editor" && backend.hasSelection
 
                     // Top Metadata Bar
                     Rectangle {
@@ -1002,6 +1071,8 @@ ApplicationWindow {
 
         MetadataDialog { id: metadataDialog }
         SettingsDialog { id: settingsDialog }
+        ExportPdfDialog { id: exportPdfDialog }
+        ImportExportDialog { id: importExportDialog }
         HelpOverlay { id: helpOverlay }
     }
 }

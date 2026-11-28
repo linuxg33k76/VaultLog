@@ -15,4 +15,6 @@ public:
 
     virtual void openFile(const QString &title, const QStringList &mimeFilters, Callback cb) = 0;
     virtual void openDirectory(const QString &title, Callback cb) = 0;
+    virtual void saveFile(const QString &title, const QString &suggestedName,
+                          const QStringList &mimeFilters, Callback cb) = 0;
 };

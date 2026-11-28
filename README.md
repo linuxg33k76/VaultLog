@@ -4,12 +4,15 @@
 
 A cross-platform Markdown journaling app inspired by DayOne and built with C++17 and Qt 6 Quick for Omarchy / Linux (and portable to macOS and Windows).
 
-## Features (Core MVP)
+## Features
 
 - **Structured Markdown Storage**: Entries are saved atomically as plain `.md` files with YAML frontmatter in:
   `<DataRoot>/<Journal>/<YYYY>/<MM>/YYYY-MM-DD-EntryNumber.md`
   with attached images and PDFs stored under `<DataRoot>/<Journal>/<YYYY>/<MM>/Assets/`.
 - **Multiple Journals & Filters**: Switch between journals discovered from your storage folder, filter by `#tags`, search across entries/weather/places, or view `Today`, `On This Day`, and `With Media`.
+- **Interactive Map View**: View all geotagged journal entries on a pan/zoom OpenStreetMap slippy tile map (`Ctrl + M`) and jump straight to any entry from its pin.
+- **PDF Printing & Export**: Export a full journal, a custom date range, or a user-specified file range to PDF (`Ctrl + P`) with embedded images and metadata.
+- **Obsidian & DayOne Import/Export**: Import Obsidian vaults (`![[embeds]]`, YAML frontmatter, `#tags`) and DayOne `.zip` / `Journal.json` archives, or export journals back to DayOne `.zip` format.
 - **Automatic Image Compression**: Images added via picker or drag-and-drop are auto-oriented, downscaled, and JPEG-compressed into `Assets/`.
 - **Astronomical Moon Phase, Weather & Location**: Calculates daily moon phase and illumination offline, auto-detects or searches location (OpenStreetMap Nominatim), and fetches current or historical weather (Open-Meteo, no API key required).
 - **Editable Entry Timestamp**: Adjust any entry's date and time; MyJournal updates the moon phase and relocates the file and its assets to the matching `YYYY/MM/` folder automatically.
@@ -24,6 +27,8 @@ A cross-platform Markdown journaling app inspired by DayOne and built with C++17
 | `Ctrl + N` | New journal entry |
 | `Ctrl + S` | Save current entry |
 | `Ctrl + E` | Cycle Edit / Split / Preview |
+| `Ctrl + M` | Toggle Map View |
+| `Ctrl + P` | Print / Export to PDF |
 | `Ctrl + F` | Focus search bar |
 | `Ctrl + ,` | Open Settings |
 | `F1` / `?` | Toggle shortcut overlay |
