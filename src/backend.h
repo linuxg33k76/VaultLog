@@ -1,14 +1,19 @@
 #pragma once
 
 #include "filepicker.h"
+#include "grammarchecker.h"
+#include "journalhighlighter.h"
 #include "journaltypes.h"
 #include "notifier.h"
 #include "rclonesync.h"
+#include "spellchecker.h"
 #include "storage.h"
 #include "theme.h"
 #include "weatherlocation.h"
 
 #include <QObject>
+#include <QPointer>
+#include <QSet>
 #include <QSettings>
 #include <QTimer>
 #include <QVariantList>
@@ -75,10 +80,23 @@ class Backend : public QObject {
     Q_PROPERTY(QVariantList locationResults READ locationResults NOTIFY locationResultsChanged)
     Q_PROPERTY(QObject *rclone READ rclone CONSTANT)
 
+    // Spell & grammar checking
+    Q_PROPERTY(bool spellCheckEnabled READ spellCheckEnabled WRITE setSpellCheckEnabled NOTIFY proofreadChanged)
+    Q_PROPERTY(bool grammarCheckEnabled READ grammarCheckEnabled WRITE setGrammarCheckEnabled NOTIFY proofreadChanged)
+    Q_PROPERTY(bool hasSpellDictionary READ hasSpellDictionary NOTIFY proofreadChanged)
+    Q_PROPERTY(bool downloadingDictionary READ downloadingDictionary NOTIFY proofreadChanged)
+    Q_PROPERTY(QStringList availableDictionaries READ availableDictionaries NOTIFY proofreadChanged)
+    Q_PROPERTY(QString currentDictionary READ currentDictionary WRITE setCurrentDictionary NOTIFY proofreadChanged)
+    Q_PROPERTY(QStringList personalDictionaryWords READ personalDictionaryWords NOTIFY proofreadChanged)
+    Q_PROPERTY(int spellIssueCount READ spellIssueCount NOTIFY diagnosticsChanged)
+    Q_PROPERTY(int grammarIssueCount READ grammarIssueCount NOTIFY diagnosticsChanged)
+    Q_PROPERTY(QVariantList proofreadIssues READ proofreadIssues NOTIFY diagnosticsChanged)
+
 public:
     explicit Backend(Theme *theme = nullptr, FilePicker *filePicker = nullptr,
                      const QString &settingsOrg = QStringLiteral("MyJournal"),
                      const QString &settingsApp = QStringLiteral("myjournal"),
+                     const QString &extraDictDir = QString(),
                      QObject *parent = nullptr);
     ~Backend() override;
 
@@ -155,6 +173,20 @@ public:
     QVariantList locationResults() const { return m_locationResults; }
     QObject *rclone() { return &m_rclone; }
 
+    bool spellCheckEnabled() const { return m_spellCheckEnabled; }
+    void setSpellCheckEnabled(bool enabled);
+    bool grammarCheckEnabled() const { return m_grammarCheckEnabled; }
+    void setGrammarCheckEnabled(bool enabled);
+    bool hasSpellDictionary() const { return m_spellChecker.hasDictionary(); }
+    bool downloadingDictionary() const { return m_spellChecker.downloading(); }
+    QStringList availableDictionaries() const { return m_spellChecker.availableDictionaries(); }
+    QString currentDictionary() const { return m_spellChecker.currentDictionary(); }
+    void setCurrentDictionary(const QString &name);
+    QStringList personalDictionaryWords() const { return m_spellChecker.personalWords(); }
+    int spellIssueCount() const { return m_spellIssues.size(); }
+    int grammarIssueCount() const { return m_grammarIssues.size(); }
+    QVariantList proofreadIssues() const { return m_proofreadIssues; }
+
     // Invokable actions
     Q_INVOKABLE void reload();
     Q_INVOKABLE void newEntry();
@@ -208,6 +240,18 @@ public:
                                    const QString &startId, const QString &endId,
                                    bool pageBreakPerEntry, const QString &outputPdfPath);
 
+    // Spell & grammar actions
+    Q_INVOKABLE void attachHighlighter(QObject *quickTextDoc);
+    Q_INVOKABLE void downloadEnUsDictionary();
+    Q_INVOKABLE bool addWordToPersonalDictionary(const QString &word);
+    Q_INVOKABLE bool removeWordFromPersonalDictionary(const QString &word);
+    Q_INVOKABLE void clearPersonalDictionary();
+    Q_INVOKABLE void ignoreWordForSession(const QString &word);
+    Q_INVOKABLE void ignoreGrammarRule(const QString &ruleId);
+    Q_INVOKABLE void resetIgnoredGrammarRules();
+    Q_INVOKABLE QVariantMap issueAtCursor(int cursorPos) const;
+    Q_INVOKABLE bool applyTextReplacement(int start, int length, const QString &replacement);
+
 signals:
     void settingsChanged();
     void libraryChanged();
@@ -218,6 +262,8 @@ signals:
     void importExportMessageChanged();
     void busyChanged();
     void locationResultsChanged();
+    void proofreadChanged();
+    void diagnosticsChanged();
     void insertMarkdownSnippet(const QString &snippet);
 
 private:
@@ -231,6 +277,8 @@ private:
     void loadFavorites();
     void saveFavorites();
     void insertSnippetIntoBody(const QString &snippet, int cursorPosition);
+    void recheckDiagnostics();
+    void refreshHighlighter();
 
     Theme *m_theme = nullptr;
     FilePicker *m_filePicker = nullptr;
@@ -239,6 +287,8 @@ private:
     WeatherLocation m_weather;
     Notifier m_notifier;
     RcloneSync m_rclone;
+    SpellChecker m_spellChecker;
+    QPointer<JournalHighlighter> m_highlighter;
 
     QStringList m_journals;
     QList<JournalEntry> m_allEntries;
@@ -278,4 +328,12 @@ private:
     QString m_pendingWeatherEntryId;
     QString m_pendingLocationEntryId;
     int m_lastNotifiedMilestone = 0;
+
+    bool m_spellCheckEnabled = true;
+    bool m_grammarCheckEnabled = true;
+    QSet<QString> m_ignoredGrammarRules;
+    QTimer m_diagTimer;
+    QList<SpellIssue> m_spellIssues;
+    QList<GrammarIssue> m_grammarIssues;
+    QVariantList m_proofreadIssues;
 };

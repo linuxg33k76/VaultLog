@@ -192,6 +192,138 @@ Dialog {
             Rectangle { Layout.fillWidth: true; height: 1; color: theme.border }
 
             Label {
+                text: qsTr("Spelling, Grammar & Personal Dictionary")
+                color: theme.foreground
+                font.bold: true
+                font.pixelSize: 13
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 16
+
+                Switch {
+                    text: qsTr("Spell checking")
+                    checked: backend.spellCheckEnabled
+                    onToggled: backend.spellCheckEnabled = checked
+                }
+
+                Switch {
+                    text: qsTr("Grammar checking")
+                    checked: backend.grammarCheckEnabled
+                    onToggled: backend.grammarCheckEnabled = checked
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+
+                Label {
+                    text: qsTr("Dictionary:")
+                    color: theme.muted
+                    font.pixelSize: 12
+                }
+
+                ComboBox {
+                    Layout.fillWidth: true
+                    enabled: backend.availableDictionaries.length > 0
+                    model: backend.availableDictionaries
+                    currentIndex: Math.max(0, backend.availableDictionaries.indexOf(backend.currentDictionary))
+                    onActivated: backend.setCurrentDictionary(currentText)
+                }
+
+                Button {
+                    text: backend.downloadingDictionary ? qsTr("Downloading...") : qsTr("Download en_US")
+                    visible: !backend.hasSpellDictionary
+                    enabled: !backend.downloadingDictionary
+                    onClicked: backend.downloadEnUsDictionary()
+                }
+
+                Button {
+                    flat: true
+                    text: qsTr("Reset Grammar")
+                    onClicked: backend.resetIgnoredGrammarRules()
+                }
+            }
+
+            Label {
+                Layout.fillWidth: true
+                visible: !backend.hasSpellDictionary
+                text: qsTr("No Hunspell dictionary found in /usr/share/hunspell or ~/.local/share/hunspell. Install hunspell-en_us or click Download en_US.")
+                color: theme.muted
+                font.pixelSize: 11
+                wrapMode: Text.Wrap
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+
+                TextField {
+                    id: newDictWordField
+                    Layout.fillWidth: true
+                    placeholderText: qsTr("Add word to personal dictionary (e.g. Omarchy)...")
+                    onAccepted: {
+                        if (backend.addWordToPersonalDictionary(text))
+                            text = "";
+                    }
+                }
+
+                Button {
+                    text: qsTr("Add Word")
+                    enabled: newDictWordField.text.trim().length > 0
+                    onClicked: {
+                        if (backend.addWordToPersonalDictionary(newDictWordField.text))
+                            newDictWordField.text = "";
+                    }
+                }
+
+                Button {
+                    flat: true
+                    text: qsTr("Clear")
+                    enabled: backend.personalDictionaryWords.length > 0
+                    onClicked: backend.clearPersonalDictionary()
+                }
+            }
+
+            Flow {
+                Layout.fillWidth: true
+                spacing: 6
+                visible: backend.personalDictionaryWords.length > 0
+
+                Repeater {
+                    model: backend.personalDictionaryWords
+                    delegate: Rectangle {
+                        required property string modelData
+                        width: dictWordRow.implicitWidth + 14
+                        height: 24
+                        radius: Math.min(4, Math.max(theme.radius, 2))
+                        color: theme.surfaceElevated
+
+                        RowLayout {
+                            id: dictWordRow
+                            anchors.centerIn: parent
+                            spacing: 6
+                            Text {
+                                text: modelData
+                                color: theme.foreground
+                                font.pixelSize: 11
+                            }
+                            Text {
+                                text: "×"
+                                color: theme.muted
+                                font.pixelSize: 12
+                                TapHandler { onTapped: backend.removeWordFromPersonalDictionary(modelData) }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Rectangle { Layout.fillWidth: true; height: 1; color: theme.border }
+
+            Label {
                 text: qsTr("Daily Reminder Notifications")
                 color: theme.foreground
                 font.bold: true

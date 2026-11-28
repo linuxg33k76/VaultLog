@@ -4,8 +4,9 @@ pkgrel=1
 pkgdesc='Cross-platform Markdown journal with Omarchy theming, streaks, weather, and moon phases'
 arch=('x86_64' 'aarch64')
 license=('MIT')
-depends=('qt6-base' 'qt6-declarative' 'qt6-svg' 'qt6-wayland' 'xdg-desktop-portal')
-optdepends=('rclone: cloud storage synchronization'
+depends=('qt6-base' 'qt6-declarative' 'qt6-svg' 'qt6-wayland' 'xdg-desktop-portal' 'hunspell')
+optdepends=('hunspell-en_us: English spellchecking dictionary'
+            'rclone: cloud storage synchronization'
             'unzip: DayOne zip archive import'
             'zip: DayOne zip archive export')
 makedepends=('gcc' 'make')

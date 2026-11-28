@@ -8,10 +8,13 @@
 #include <QtTest>
 
 #include "backend.h"
+#include "grammarchecker.h"
 #include "importexport.h"
+#include "journalhighlighter.h"
 #include "maptileprovider.h"
 #include "moonphase.h"
 #include "pdfexporter.h"
+#include "spellchecker.h"
 #include "storage.h"
 #include "theme.h"
 #include "translator.h"
@@ -455,6 +458,70 @@ private slots:
         QVERIFY(backend.selectedBody().trimmed().endsWith(" world"));
         QCOMPARE(backend.selectedAssets().size(), 1);
         QVERIFY(backend.selectedAssets().first().toMap().value("exists").toBool());
+    }
+
+    void spellCheckerAndPersonalDictionaryWorkWithHunspell()
+    {
+        QTemporaryDir dictDir;
+        QTemporaryDir dataDir;
+        QTemporaryDir themeDir;
+
+        // Write a valid minimal Hunspell en_US dictionary for deterministic offline testing.
+        write(dictDir.filePath("en_US.aff"), "SET UTF-8\nTRY esianrtolcdugmphbyfvkwz\n");
+        write(dictDir.filePath("en_US.dic"), "9\nhello\nworld\nmorning\njournal\nwalk\nwrote\nin\nmy\nOmarchy\n");
+
+        Theme theme(themeDir.path());
+        Backend backend(&theme, nullptr, "MyJournalTests", QUuid::createUuid().toString(QUuid::Id128), dictDir.path());
+        backend.setAutoFetchWeather(false);
+        backend.setDataRoot(dataDir.path());
+        QVERIFY(backend.hasSpellDictionary());
+
+        backend.newEntry();
+        backend.updateBody("Hello wrld! Wrote in my customword journal #mytag `codeword`");
+        QTRY_COMPARE(backend.spellIssueCount(), 2); // "wrld" and "customword" (ignores #mytag and `codeword`)
+
+        const int wrldPos = backend.selectedBody().indexOf("wrld");
+        const QVariantMap atWrld = backend.issueAtCursor(wrldPos + 1);
+        QCOMPARE(atWrld.value("found").toBool(), true);
+        QCOMPARE(atWrld.value("kind").toString(), QString("spell"));
+        QVERIFY(atWrld.value("suggestions").toStringList().contains("world"));
+
+        // Replace misspelled word using suggestion
+        QVERIFY(backend.applyTextReplacement(atWrld.value("start").toInt(), atWrld.value("length").toInt(), "world"));
+        QCOMPARE(backend.spellIssueCount(), 1); // Only "customword" remains
+
+        // Add "customword" to personal dictionary -> persisted & issue disappears
+        QVERIFY(backend.addWordToPersonalDictionary("customword"));
+        QCOMPARE(backend.spellIssueCount(), 0);
+        QVERIFY(backend.personalDictionaryWords().contains("customword"));
+        QVERIFY(QFileInfo::exists(dataDir.path() + "/.myjournal_dictionary.txt"));
+
+        // Remove from personal dictionary -> flagged again
+        QVERIFY(backend.removeWordFromPersonalDictionary("customword"));
+        QCOMPARE(backend.spellIssueCount(), 1);
+    }
+
+    void grammarCheckerDetectsAndIgnoresMarkdown()
+    {
+        const QList<GrammarIssue> issues = GrammarChecker::checkDocument(
+            "this is a apple and the the dog could of gone. i'm alot happier !\n"
+            "```\nthis is a apple in code\n```\n"
+            "Check `#mytag` and [this link](https://example.com/a_apple).\n");
+
+        QStringList rules;
+        for (const GrammarIssue &gi : issues)
+            rules << gi.ruleId;
+
+        QVERIFY(rules.contains("sentence-cap"));
+        QVERIFY(rules.contains("article-a-an"));
+        QVERIFY(rules.contains("repeated-word"));
+        QVERIFY(rules.contains("modal-of"));
+        QVERIFY(rules.contains("capitalize-i"));
+        QVERIFY(rules.contains("alot"));
+        QVERIFY(rules.contains("space-before-punct"));
+
+        // Verify code fence and link URL were skipped (only 1 article-a-an issue, not 3).
+        QCOMPARE(rules.count("article-a-an"), 1);
     }
 
 private:

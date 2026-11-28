@@ -14,6 +14,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QMimeData>
+#include <QQuickTextDocument>
 #include <QRegularExpression>
 #include <QUrl>
 #include <QVariantMap>
@@ -21,12 +22,22 @@
 #include <cmath>
 
 Backend::Backend(Theme *theme, FilePicker *filePicker, const QString &settingsOrg,
-                 const QString &settingsApp, QObject *parent)
+                 const QString &settingsApp, const QString &extraDictDir, QObject *parent)
     : QObject(parent),
       m_theme(theme),
       m_filePicker(filePicker),
-      m_settings(settingsOrg, settingsApp) {
+      m_settings(settingsOrg, settingsApp),
+      m_spellChecker(extraDictDir) {
     m_storage.setRootDir(m_settings.value("storage/dataRoot").toString());
+    m_spellChecker.setPersonalDictionaryPath(m_storage.rootDir() + "/.myjournal_dictionary.txt");
+    m_spellCheckEnabled = m_settings.value("editor/spellCheck", true).toBool();
+    m_grammarCheckEnabled = m_settings.value("editor/grammarCheck", true).toBool();
+    const QStringList ignoredRules = m_settings.value("editor/ignoredGrammarRules").toStringList();
+    for (const QString &r : ignoredRules)
+        m_ignoredGrammarRules.insert(r);
+    const QString savedDict = m_settings.value("editor/dictionary").toString();
+    if (!savedDict.isEmpty())
+        m_spellChecker.loadDictionary(savedDict);
     m_activeJournal = m_settings.value("ui/activeJournal").toString();
     m_maxImageDimension = m_settings.value("media/maxImageDimension", 1920).toInt();
     m_jpegQuality = m_settings.value("media/jpegQuality", 82).toInt();
@@ -51,6 +62,29 @@ Backend::Backend(Theme *theme, FilePicker *filePicker, const QString &settingsOr
     m_autosaveTimer.setSingleShot(true);
     m_autosaveTimer.setInterval(650);
     connect(&m_autosaveTimer, &QTimer::timeout, this, &Backend::saveCurrentEntry);
+
+    m_diagTimer.setSingleShot(true);
+    m_diagTimer.setInterval(250);
+    connect(&m_diagTimer, &QTimer::timeout, this, &Backend::recheckDiagnostics);
+
+    connect(&m_spellChecker, &SpellChecker::dictionaryChanged, this, [this] {
+        emit proofreadChanged();
+        refreshHighlighter();
+        recheckDiagnostics();
+    });
+    connect(&m_spellChecker, &SpellChecker::personalDictionaryChanged, this, [this] {
+        emit proofreadChanged();
+        refreshHighlighter();
+        recheckDiagnostics();
+    });
+    connect(&m_spellChecker, &SpellChecker::downloadFinished, this, [this](bool ok, const QString &msg) {
+        setStatus(msg);
+        emit proofreadChanged();
+        if (ok) {
+            refreshHighlighter();
+            recheckDiagnostics();
+        }
+    });
 
     connect(&m_weather, &WeatherLocation::busyChanged, this, &Backend::busyChanged);
     connect(&m_rclone, &RcloneSync::stateChanged, this, &Backend::busyChanged);
@@ -124,6 +158,7 @@ void Backend::setDataRoot(const QString &path) {
 
     m_storage.setRootDir(cleaned);
     m_settings.setValue("storage/dataRoot", m_storage.rootDir());
+    m_spellChecker.setPersonalDictionaryPath(m_storage.rootDir() + "/.myjournal_dictionary.txt");
     m_storage.ensureDefaultJournal();
     m_hasSelection = false;
     m_current = {};
@@ -399,6 +434,7 @@ void Backend::selectEntry(const QString &id) {
     m_hasSelection = true;
     markDirty(false);
     emit selectionChanged();
+    recheckDiagnostics();
 }
 
 void Backend::updateTitle(const QString &title) {
@@ -417,6 +453,7 @@ void Backend::updateBody(const QString &body) {
     emit selectionChanged();
     markDirty(true);
     scheduleAutosave();
+    m_diagTimer.start();
 }
 
 bool Backend::updateDateTimeStrings(const QString &dateStr, const QString &timeStr) {
@@ -1142,4 +1179,193 @@ void Backend::applyMoonForCurrentDate() {
 
 bool Backend::isMilestoneStreak(int streak) const {
     return streak == 3 || streak == 7 || streak == 14 || streak == 30 || streak == 60 || streak == 100 || streak == 365;
+}
+
+void Backend::setSpellCheckEnabled(bool enabled) {
+    if (m_spellCheckEnabled == enabled)
+        return;
+    m_spellCheckEnabled = enabled;
+    m_settings.setValue("editor/spellCheck", m_spellCheckEnabled);
+    emit proofreadChanged();
+    refreshHighlighter();
+    recheckDiagnostics();
+}
+
+void Backend::setGrammarCheckEnabled(bool enabled) {
+    if (m_grammarCheckEnabled == enabled)
+        return;
+    m_grammarCheckEnabled = enabled;
+    m_settings.setValue("editor/grammarCheck", m_grammarCheckEnabled);
+    emit proofreadChanged();
+    refreshHighlighter();
+    recheckDiagnostics();
+}
+
+void Backend::setCurrentDictionary(const QString &name) {
+    if (m_spellChecker.loadDictionary(name)) {
+        m_settings.setValue("editor/dictionary", m_spellChecker.currentDictionary());
+        setStatus(tr("Spellcheck dictionary set to %1").arg(m_spellChecker.currentDictionary()));
+    }
+}
+
+void Backend::attachHighlighter(QObject *quickTextDoc) {
+    auto *qtd = qobject_cast<QQuickTextDocument *>(quickTextDoc);
+    if (!qtd || !qtd->textDocument())
+        return;
+    if (m_highlighter)
+        m_highlighter->deleteLater();
+    m_highlighter = new JournalHighlighter(&m_spellChecker, qtd->textDocument());
+    refreshHighlighter();
+}
+
+void Backend::downloadEnUsDictionary() {
+    setStatus(tr("Downloading en_US Hunspell dictionary..."));
+    m_spellChecker.downloadEnUsDictionary();
+}
+
+bool Backend::addWordToPersonalDictionary(const QString &word) {
+    const bool ok = m_spellChecker.addPersonalWord(word);
+    if (ok)
+        setStatus(tr("Added \"%1\" to personal dictionary.").arg(word.trimmed()));
+    return ok;
+}
+
+bool Backend::removeWordFromPersonalDictionary(const QString &word) {
+    return m_spellChecker.removePersonalWord(word);
+}
+
+void Backend::clearPersonalDictionary() {
+    m_spellChecker.clearPersonalDictionary();
+    setStatus(tr("Cleared personal dictionary."));
+}
+
+void Backend::ignoreWordForSession(const QString &word) {
+    m_spellChecker.ignoreForSession(word);
+    setStatus(tr("Ignored \"%1\" for this session.").arg(word.trimmed()));
+}
+
+void Backend::ignoreGrammarRule(const QString &ruleId) {
+    if (ruleId.isEmpty() || m_ignoredGrammarRules.contains(ruleId))
+        return;
+    m_ignoredGrammarRules.insert(ruleId);
+    m_settings.setValue("editor/ignoredGrammarRules", QStringList(m_ignoredGrammarRules.values()));
+    refreshHighlighter();
+    recheckDiagnostics();
+    setStatus(tr("Ignored grammar rule \"%1\".").arg(ruleId));
+}
+
+void Backend::resetIgnoredGrammarRules() {
+    m_ignoredGrammarRules.clear();
+    m_settings.remove("editor/ignoredGrammarRules");
+    refreshHighlighter();
+    recheckDiagnostics();
+    setStatus(tr("Reset ignored grammar rules."));
+}
+
+QVariantMap Backend::issueAtCursor(int cursorPos) const {
+    if (!m_hasSelection || cursorPos < 0)
+        return {};
+
+    if (m_spellCheckEnabled) {
+        for (const SpellIssue &si : m_spellIssues) {
+            if (cursorPos >= si.start && cursorPos <= si.start + si.length) {
+                QVariantMap m;
+                m.insert("found", true);
+                m.insert("kind", QStringLiteral("spell"));
+                m.insert("start", si.start);
+                m.insert("length", si.length);
+                m.insert("word", si.word);
+                m.insert("message", tr("Spelling: \"%1\"").arg(si.word));
+                m.insert("suggestions", m_spellChecker.suggestions(si.word, 5));
+                return m;
+            }
+        }
+    }
+
+    if (m_grammarCheckEnabled) {
+        for (const GrammarIssue &gi : m_grammarIssues) {
+            if (cursorPos >= gi.start && cursorPos <= gi.start + gi.length) {
+                QVariantMap m;
+                m.insert("found", true);
+                m.insert("kind", QStringLiteral("grammar"));
+                m.insert("start", gi.start);
+                m.insert("length", gi.length);
+                m.insert("word", gi.matchedText);
+                m.insert("message", gi.message);
+                m.insert("replacement", gi.replacement);
+                m.insert("ruleId", gi.ruleId);
+                return m;
+            }
+        }
+    }
+
+    return {};
+}
+
+bool Backend::applyTextReplacement(int start, int length, const QString &replacement) {
+    if (!m_hasSelection || start < 0 || length < 0 || start + length > m_current.body.size())
+        return false;
+    m_current.body.replace(start, length, replacement);
+    emit selectionChanged();
+    emit insertMarkdownSnippet(QString());
+    markDirty(true);
+    scheduleAutosave();
+    recheckDiagnostics();
+    return true;
+}
+
+void Backend::recheckDiagnostics() {
+    m_diagTimer.stop();
+    m_spellIssues.clear();
+    m_grammarIssues.clear();
+    m_proofreadIssues.clear();
+
+    if (!m_hasSelection) {
+        emit diagnosticsChanged();
+        return;
+    }
+
+    if (m_spellCheckEnabled && m_spellChecker.hasDictionary()) {
+        m_spellIssues = JournalHighlighter::checkSpellingInDocument(m_current.body, m_spellChecker, true);
+        for (const SpellIssue &si : m_spellIssues) {
+            QVariantMap m;
+            m.insert("kind", QStringLiteral("spell"));
+            m.insert("start", si.start);
+            m.insert("length", si.length);
+            m.insert("word", si.word);
+            m.insert("message", tr("Unknown word: \"%1\"").arg(si.word));
+            m.insert("replacement", si.suggestions.isEmpty() ? QString() : si.suggestions.first());
+            m.insert("suggestions", si.suggestions);
+            m_proofreadIssues.append(m);
+        }
+    }
+
+    if (m_grammarCheckEnabled) {
+        m_grammarIssues = GrammarChecker::checkDocument(m_current.body, m_ignoredGrammarRules);
+        for (const GrammarIssue &gi : m_grammarIssues) {
+            QVariantMap m;
+            m.insert("kind", QStringLiteral("grammar"));
+            m.insert("start", gi.start);
+            m.insert("length", gi.length);
+            m.insert("word", gi.matchedText);
+            m.insert("message", gi.message);
+            m.insert("replacement", gi.replacement);
+            m.insert("ruleId", gi.ruleId);
+            m_proofreadIssues.append(m);
+        }
+    }
+
+    std::sort(m_proofreadIssues.begin(), m_proofreadIssues.end(), [](const QVariant &a, const QVariant &b) {
+        return a.toMap().value("start").toInt() < b.toMap().value("start").toInt();
+    });
+
+    emit diagnosticsChanged();
+}
+
+void Backend::refreshHighlighter() {
+    if (!m_highlighter)
+        return;
+    m_highlighter->setSpellEnabled(m_spellCheckEnabled);
+    m_highlighter->setGrammarEnabled(m_grammarCheckEnabled);
+    m_highlighter->setIgnoredGrammarRules(m_ignoredGrammarRules);
 }

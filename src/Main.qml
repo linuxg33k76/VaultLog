@@ -21,8 +21,66 @@ ApplicationWindow {
     property string viewMode: "split" // "edit", "split", "preview"
     property bool addingTag: false
     property bool confirmDelete: false
+    property var contextIssueItems: []
     readonly property bool isTypingInTextInput:
         activeFocusItem instanceof TextEdit || activeFocusItem instanceof TextInput
+
+    function prepareContextMenu(clickPos) {
+        var items = [];
+        var issue = backend.issueAtCursor(clickPos);
+        if (issue && issue.found) {
+            if (issue.kind === "spell") {
+                var sugs = issue.suggestions || [];
+                for (var i = 0; i < sugs.length; ++i) {
+                    items.push({
+                        text: qsTr("Replace with \"%1\"").arg(sugs[i]),
+                        actionType: "replace",
+                        start: issue.start,
+                        length: issue.length,
+                        value: sugs[i]
+                    });
+                }
+                if (sugs.length === 0) {
+                    items.push({
+                        text: qsTr("No spelling suggestions for \"%1\"").arg(issue.word),
+                        actionType: "noop",
+                        start: 0, length: 0, value: ""
+                    });
+                }
+                items.push({
+                    text: qsTr("Add \"%1\" to Personal Dictionary").arg(issue.word),
+                    actionType: "add_dict",
+                    start: 0, length: 0, value: issue.word
+                });
+                items.push({
+                    text: qsTr("Ignore \"%1\" Once").arg(issue.word),
+                    actionType: "ignore_once",
+                    start: 0, length: 0, value: issue.word
+                });
+            } else if (issue.kind === "grammar") {
+                items.push({
+                    text: qsTr("Grammar: %1").arg(issue.message),
+                    actionType: "noop",
+                    start: 0, length: 0, value: ""
+                });
+                if (issue.replacement) {
+                    items.push({
+                        text: qsTr("Fix → \"%1\"").arg(issue.replacement),
+                        actionType: "replace",
+                        start: issue.start,
+                        length: issue.length,
+                        value: issue.replacement
+                    });
+                }
+                items.push({
+                    text: qsTr("Ignore Grammar Rule (%1)").arg(issue.ruleId),
+                    actionType: "ignore_rule",
+                    start: 0, length: 0, value: issue.ruleId
+                });
+            }
+        }
+        win.contextIssueItems = items;
+    }
 
     function applyMarkdownWrap(prefix, suffix, placeholder) {
         var text = bodyEditor.text;
@@ -1099,6 +1157,8 @@ ApplicationWindow {
                                     font.pixelSize: 14
                                     padding: 18
                                     background: null
+                                    Component.onCompleted: backend.attachHighlighter(bodyEditor.textDocument)
+
                                     onTextChanged: {
                                         if (text !== backend.selectedBody)
                                             backend.updateBody(text);
@@ -1106,13 +1166,45 @@ ApplicationWindow {
 
                                     TapHandler {
                                         acceptedButtons: Qt.RightButton
-                                        onTapped: editorContextMenu.popup()
+                                        onTapped: function(eventPoint) {
+                                            var clickIdx = bodyEditor.positionAt(eventPoint.position.x, eventPoint.position.y);
+                                            if (bodyEditor.selectedText.length === 0 && clickIdx >= 0)
+                                                bodyEditor.cursorPosition = clickIdx;
+                                            win.prepareContextMenu(clickIdx >= 0 ? clickIdx : bodyEditor.cursorPosition);
+                                            editorContextMenu.popup();
+                                        }
                                     }
 
                                     Menu {
                                         id: editorContextMenu
                                         Material.theme: theme.isDark ? Material.Dark : Material.Light
                                         Material.accent: theme.accent
+
+                                        Instantiator {
+                                            model: win.contextIssueItems
+                                            delegate: MenuItem {
+                                                required property var modelData
+                                                text: modelData.text
+                                                enabled: modelData.actionType !== "noop"
+                                                onTriggered: {
+                                                    if (modelData.actionType === "replace")
+                                                        backend.applyTextReplacement(modelData.start, modelData.length, modelData.value);
+                                                    else if (modelData.actionType === "add_dict")
+                                                        backend.addWordToPersonalDictionary(modelData.value);
+                                                    else if (modelData.actionType === "ignore_once")
+                                                        backend.ignoreWordForSession(modelData.value);
+                                                    else if (modelData.actionType === "ignore_rule")
+                                                        backend.ignoreGrammarRule(modelData.value);
+                                                }
+                                            }
+                                            onObjectAdded: function(index, object) { editorContextMenu.insertItem(index, object) }
+                                            onObjectRemoved: function(index, object) { editorContextMenu.removeItem(object) }
+                                        }
+
+                                        MenuSeparator {
+                                            visible: win.contextIssueItems.length > 0
+                                            height: visible ? implicitHeight : 0
+                                        }
 
                                         MenuItem { text: qsTr("Heading 1 (#)"); onTriggered: win.toggleMarkdownLinePrefix("# ") }
                                         MenuItem { text: qsTr("Heading 2 (##)"); onTriggered: win.toggleMarkdownLinePrefix("## ") }
@@ -1221,6 +1313,32 @@ ApplicationWindow {
                                 font.pixelSize: 11
                             }
 
+                            Rectangle {
+                                width: proofText.implicitWidth + 12
+                                height: 20
+                                radius: Math.min(4, Math.max(theme.radius, 2))
+                                color: theme.surfaceElevated
+
+                                Text {
+                                    id: proofText
+                                    anchors.centerIn: parent
+                                    text: {
+                                        if (backend.spellCheckEnabled && !backend.hasSpellDictionary && backend.grammarIssueCount === 0)
+                                            return qsTr("⚠ No Dict");
+                                        var total = backend.spellIssueCount + backend.grammarIssueCount;
+                                        if (total === 0)
+                                            return qsTr("✓ Proofread OK");
+                                        return qsTr("✎ %1 spell · %2 grammar")
+                                            .arg(backend.spellIssueCount)
+                                            .arg(backend.grammarIssueCount);
+                                    }
+                                    color: (backend.spellIssueCount + backend.grammarIssueCount) > 0
+                                           ? theme.accent : theme.muted
+                                    font.pixelSize: 11
+                                }
+                                TapHandler { onTapped: proofreadDialog.open() }
+                            }
+
                             Text {
                                 Layout.fillWidth: true
                                 text: backend.statusMessage
@@ -1242,6 +1360,15 @@ ApplicationWindow {
 
         MetadataDialog { id: metadataDialog }
         JournalDialog { id: journalDialog }
+        ProofreadDialog {
+            id: proofreadDialog
+            onJumpToRange: function(start, length) {
+                proofreadDialog.close();
+                if (win.viewMode === "preview") win.viewMode = "split";
+                bodyEditor.forceActiveFocus();
+                bodyEditor.select(start, start + length);
+            }
+        }
         SettingsDialog { id: settingsDialog }
         ExportPdfDialog { id: exportPdfDialog }
         ImportExportDialog { id: importExportDialog }
