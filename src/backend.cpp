@@ -10,6 +10,7 @@
 #include <QGuiApplication>
 #include <QHash>
 #include <QImage>
+#include <QImageReader>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -1048,10 +1049,43 @@ QString Backend::selectedWeather() const {
 }
 
 QString Backend::selectedPreviewMarkdown() const {
+    return previewMarkdownForWidth(0);
+}
+
+QString Backend::previewMarkdownForWidth(int maxImageWidth) const {
     if (!m_hasSelection)
         return {};
     QString md = m_current.body;
     const QDir entryDir = QFileInfo(m_current.filePath).dir();
+
+    if (maxImageWidth > 0) {
+        static const QRegularExpression imgRe(R"re(!\[([^\]]*)\]\((Assets/[^\)]+)\))re");
+        int imgOffset = 0;
+        QString imgOut;
+        auto imgIt = imgRe.globalMatch(md);
+        while (imgIt.hasNext()) {
+            const auto m = imgIt.next();
+            imgOut += md.mid(imgOffset, m.capturedStart() - imgOffset);
+            const QString alt = m.captured(1).toHtmlEscaped();
+            const QString abs = QDir::cleanPath(entryDir.filePath(m.captured(2)));
+            const QString url = QUrl::fromLocalFile(abs).toString().toHtmlEscaped();
+            QImageReader reader(abs);
+            const QSize sz = reader.size();
+            if (sz.isValid() && sz.width() > maxImageWidth) {
+                const int scaledH = qMax(1, (sz.height() * maxImageWidth) / sz.width());
+                imgOut += QString("<img src=\"%1\" alt=\"%2\" width=\"%3\" height=\"%4\"/>")
+                              .arg(url, alt)
+                              .arg(maxImageWidth)
+                              .arg(scaledH);
+            } else {
+                imgOut += QString("![%1](%2)").arg(m.captured(1), QUrl::fromLocalFile(abs).toString());
+            }
+            imgOffset = m.capturedEnd();
+        }
+        imgOut += md.mid(imgOffset);
+        md = imgOut;
+    }
+
     static const QRegularExpression relAssetRe(R"re(\((Assets/[^\)]+)\))re");
     int offset = 0;
     QString out;

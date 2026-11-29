@@ -135,6 +135,7 @@ public:
     QString selectedTitle() const { return m_current.title; }
     QString selectedBody() const { return m_current.body; }
     QString selectedPreviewMarkdown() const;
+    Q_INVOKABLE QString previewMarkdownForWidth(int maxImageWidth) const;
     QString selectedDateIso() const { return m_current.dateTime.toString(Qt::ISODate); }
     QString selectedDateInput() const { return m_current.dateTime.toString("yyyy-MM-dd"); }
     QString selectedTimeInput() const { return m_current.dateTime.toString("HH:mm"); }

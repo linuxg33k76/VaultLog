@@ -2,6 +2,8 @@
     <qresource prefix="/">
         <file alias="Main.qml">Main.qml</file>
         <file alias="EntryCard.qml">EntryCard.qml</file>
+        <file alias="EditorContextPopup.qml">EditorContextPopup.qml</file>
+        <file alias="CompactContextMenu.qml">CompactContextMenu.qml</file>
         <file alias="MapView.qml">MapView.qml</file>
         <file alias="MetadataDialog.qml">MetadataDialog.qml</file>
         <file alias="JournalDialog.qml">JournalDialog.qml</file>

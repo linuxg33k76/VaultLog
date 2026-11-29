@@ -8,6 +8,7 @@ Item {
     required property var modelData
     required property bool selected
     signal clicked()
+    signal contextMenuRequested(real globalX, real globalY)
 
     readonly property var entry: modelData || ({})
     implicitHeight: Math.max(88, contentRow.implicitHeight + 22)
@@ -151,5 +152,12 @@ Item {
 
         HoverHandler { id: hoverHandler }
         TapHandler { onTapped: root.clicked() }
+        TapHandler {
+            acceptedButtons: Qt.RightButton
+            onTapped: function(eventPoint) {
+                var pt = root.mapToItem(null, eventPoint.position.x, eventPoint.position.y);
+                root.contextMenuRequested(pt.x, pt.y);
+            }
+        }
     }
 }

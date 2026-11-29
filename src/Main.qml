@@ -17,69 +17,150 @@ ApplicationWindow {
     Material.accent: theme.accent
     Material.roundedScale: theme.radius
 
+    component JournalScrollBar: Item {
+        id: sb
+        property Flickable targetFlickable: null
+        property int orientation: Qt.Vertical
+        readonly property bool isVertical: orientation === Qt.Vertical
+        readonly property real ratio: !targetFlickable ? 1.0 : Math.min(1.0, Math.max(0.08,
+            isVertical ? targetFlickable.visibleArea.heightRatio : targetFlickable.visibleArea.widthRatio))
+        readonly property real posRatio: !targetFlickable ? 0.0 : Math.max(0.0,
+            isVertical ? targetFlickable.visibleArea.yPosition : targetFlickable.visibleArea.xPosition)
+        readonly property real trackSpan: isVertical ? height : width
+        readonly property real thumbSpan: Math.max(24, ratio * trackSpan)
+        readonly property real maxThumbOffset: Math.max(0, trackSpan - thumbSpan)
+        readonly property real thumbOffset: {
+            var denom = Math.max(0.0001, 1.0 - ratio);
+            return Math.min(maxThumbOffset, Math.max(0, (posRatio / denom) * maxThumbOffset));
+        }
+
+        implicitWidth: isVertical ? 10 : 40
+        implicitHeight: isVertical ? 40 : 10
+        visible: targetFlickable !== null && (isVertical
+                 ? targetFlickable.contentHeight > targetFlickable.height + 1
+                 : targetFlickable.contentWidth > targetFlickable.width + 1)
+        z: 20
+
+        Rectangle {
+            id: thumb
+            x: sb.isVertical ? 2 : sb.thumbOffset
+            y: sb.isVertical ? sb.thumbOffset : 2
+            width: sb.isVertical ? 6 : sb.thumbSpan
+            height: sb.isVertical ? sb.thumbSpan : 6
+            radius: 3
+            color: barMouse.pressed ? theme.accent : (barMouse.containsMouse ? theme.foreground : theme.muted)
+            opacity: barMouse.pressed || barMouse.containsMouse ? 0.9 : 0.55
+        }
+
+        MouseArea {
+            id: barMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            preventStealing: true
+            property real dragStartMouse: 0
+            property real dragStartScroll: 0
+            property bool draggingThumb: false
+
+            onPressed: function(mouse) {
+                if (!sb.targetFlickable)
+                    return;
+                var clickPos = sb.isVertical ? mouse.y : mouse.x;
+                if (clickPos >= sb.thumbOffset && clickPos <= sb.thumbOffset + sb.thumbSpan) {
+                    draggingThumb = true;
+                    dragStartMouse = clickPos;
+                    dragStartScroll = sb.isVertical ? sb.targetFlickable.contentY : sb.targetFlickable.contentX;
+                } else {
+                    draggingThumb = false;
+                    var frac = sb.maxThumbOffset > 0 ? Math.min(1, Math.max(0, (clickPos - sb.thumbSpan / 2) / sb.maxThumbOffset)) : 0;
+                    if (sb.isVertical)
+                        sb.targetFlickable.contentY = frac * Math.max(0, sb.targetFlickable.contentHeight - sb.targetFlickable.height);
+                    else
+                        sb.targetFlickable.contentX = frac * Math.max(0, sb.targetFlickable.contentWidth - sb.targetFlickable.width);
+                }
+            }
+            onPositionChanged: function(mouse) {
+                if (!pressed || !draggingThumb || !sb.targetFlickable || sb.maxThumbOffset <= 0)
+                    return;
+                var delta = (sb.isVertical ? mouse.y : mouse.x) - dragStartMouse;
+                if (sb.isVertical) {
+                    var maxY = Math.max(0, sb.targetFlickable.contentHeight - sb.targetFlickable.height);
+                    sb.targetFlickable.contentY = Math.min(maxY, Math.max(0, dragStartScroll + (delta / sb.maxThumbOffset) * maxY));
+                } else {
+                    var maxX = Math.max(0, sb.targetFlickable.contentWidth - sb.targetFlickable.width);
+                    sb.targetFlickable.contentX = Math.min(maxX, Math.max(0, dragStartScroll + (delta / sb.maxThumbOffset) * maxX));
+                }
+            }
+            onReleased: draggingThumb = false
+        }
+    }
+
     property string workspaceMode: "editor" // "editor", "map"
     property string viewMode: "split" // "edit", "split", "preview"
     property bool addingTag: false
     property bool confirmDelete: false
-    property var contextIssueItems: []
+    property string contextKind: ""
+    property string contextTarget: ""
     readonly property bool isTypingInTextInput:
         activeFocusItem instanceof TextEdit || activeFocusItem instanceof TextInput
 
-    function prepareContextMenu(clickPos) {
-        var items = [];
-        var issue = backend.issueAtCursor(clickPos);
-        if (issue && issue.found) {
-            if (issue.kind === "spell") {
-                var sugs = issue.suggestions || [];
-                for (var i = 0; i < sugs.length; ++i) {
-                    items.push({
-                        text: qsTr("Replace with \"%1\"").arg(sugs[i]),
-                        actionType: "replace",
-                        start: issue.start,
-                        length: issue.length,
-                        value: sugs[i]
-                    });
-                }
-                if (sugs.length === 0) {
-                    items.push({
-                        text: qsTr("No spelling suggestions for \"%1\"").arg(issue.word),
-                        actionType: "noop",
-                        start: 0, length: 0, value: ""
-                    });
-                }
-                items.push({
-                    text: qsTr("Add \"%1\" to Personal Dictionary").arg(issue.word),
-                    actionType: "add_dict",
-                    start: 0, length: 0, value: issue.word
-                });
-                items.push({
-                    text: qsTr("Ignore \"%1\" Once").arg(issue.word),
-                    actionType: "ignore_once",
-                    start: 0, length: 0, value: issue.word
-                });
-            } else if (issue.kind === "grammar") {
-                items.push({
-                    text: qsTr("Grammar: %1").arg(issue.message),
-                    actionType: "noop",
-                    start: 0, length: 0, value: ""
-                });
-                if (issue.replacement) {
-                    items.push({
-                        text: qsTr("Fix → \"%1\"").arg(issue.replacement),
-                        actionType: "replace",
-                        start: issue.start,
-                        length: issue.length,
-                        value: issue.replacement
-                    });
-                }
-                items.push({
-                    text: qsTr("Ignore Grammar Rule (%1)").arg(issue.ruleId),
-                    actionType: "ignore_rule",
-                    start: 0, length: 0, value: issue.ruleId
-                });
-            }
-        }
-        win.contextIssueItems = items;
+    function runEditorFormatAction(actionId) {
+        if (actionId === "h1") toggleMarkdownLinePrefix("# ");
+        else if (actionId === "h2") toggleMarkdownLinePrefix("## ");
+        else if (actionId === "h3") toggleMarkdownLinePrefix("### ");
+        else if (actionId === "bold") applyMarkdownWrap("**", "**", qsTr("bold text"));
+        else if (actionId === "italic") applyMarkdownWrap("*", "*", qsTr("italic text"));
+        else if (actionId === "underline") applyMarkdownWrap("<u>", "</u>", qsTr("underlined"));
+        else if (actionId === "strike") applyMarkdownWrap("~~", "~~", qsTr("strikethrough"));
+        else if (actionId === "quote") toggleMarkdownLinePrefix("> ");
+        else if (actionId === "code") applyMarkdownWrap("`", "`", qsTr("code"));
+        else if (actionId === "codeblock") insertMarkdownCodeBlock();
+        else if (actionId === "ul") toggleMarkdownLinePrefix("- ");
+        else if (actionId === "ol") toggleMarkdownLinePrefix("1. ");
+        else if (actionId === "check") toggleMarkdownLinePrefix("- [ ] ");
+        else if (actionId === "hr") insertHorizontalRule();
+    }
+
+    function openJournalContextMenu(journalName, gx, gy) {
+        contextKind = "journal";
+        contextTarget = journalName;
+        compactContextMenu.items = [
+            { action: "j_filter", text: qsTr("Open \"%1\"").arg(journalName) },
+            { action: "j_new_entry", text: qsTr("+ New Entry in \"%1\"").arg(journalName) },
+            { action: "j_icon", text: qsTr("Change Icon...") },
+            { action: "separator", text: "" },
+            { action: "j_pdf", text: qsTr("Export Journal to PDF...") },
+            { action: "j_dayone", text: qsTr("Export to DayOne (.zip)...") },
+            { action: "separator", text: "" },
+            { action: "j_new_journal", text: qsTr("+ Create New Journal...") }
+        ];
+        compactContextMenu.openAt(gx, gy, win.width, win.height);
+    }
+
+    function openEntryContextMenu(entryId, gx, gy) {
+        contextKind = "entry";
+        contextTarget = entryId;
+        compactContextMenu.items = [
+            { action: "e_open", text: qsTr("Open Entry") },
+            { action: "e_meta", text: qsTr("Date, Location & Weather...") },
+            { action: "e_pdf", text: qsTr("Print / Export to PDF...") },
+            { action: "separator", text: "" },
+            { action: "e_delete", text: qsTr("Delete Entry"), destructive: true }
+        ];
+        compactContextMenu.openAt(gx, gy, win.width, win.height);
+    }
+
+    function openPreviewContextMenu(gx, gy) {
+        contextKind = "preview";
+        contextTarget = "";
+        compactContextMenu.items = [
+            { action: "p_copy", text: qsTr("Copy Selected Text"), enabled: previewArea.selectedText.length > 0 },
+            { action: "separator", text: "" },
+            { action: "p_edit", text: qsTr("Switch to Edit Mode") },
+            { action: "p_split", text: qsTr("Switch to Split Mode") },
+            { action: "p_proof", text: qsTr("Proofread Entry...") },
+            { action: "p_pdf", text: qsTr("Export to PDF...") }
+        ];
+        compactContextMenu.openAt(gx, gy, win.width, win.height);
     }
 
     function applyMarkdownWrap(prefix, suffix, placeholder) {
@@ -210,17 +291,18 @@ ApplicationWindow {
         LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
         LayoutMirroring.childrenInherit: true
 
-        ScrollView {
+        Flickable {
             id: mainScroll
             anchors.fill: parent
             clip: true
-            ScrollBar.horizontal.policy: ScrollBar.AsNeeded
-            ScrollBar.vertical.policy: ScrollBar.AsNeeded
+            boundsBehavior: Flickable.StopAtBounds
+            contentWidth: Math.max(width, 1080)
+            contentHeight: Math.max(height, 520)
 
             RowLayout {
                 id: workspaceRoot
-                width: Math.max(mainScroll.width, 1080)
-                height: Math.max(mainScroll.height, 520)
+                width: mainScroll.contentWidth
+                height: mainScroll.contentHeight
                 spacing: 0
 
             // =========================================================
@@ -344,15 +426,22 @@ ApplicationWindow {
                     }
 
                     // Scrollable sidebar nav
-                    ScrollView {
+                    Item {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        clip: true
-                        contentWidth: availableWidth
 
-                        ColumnLayout {
-                            width: parent.width
-                            spacing: 4
+                        Flickable {
+                            id: sidebarScroll
+                            anchors.fill: parent
+                            clip: true
+                            boundsBehavior: Flickable.StopAtBounds
+                            contentWidth: width
+                            contentHeight: sidebarCol.implicitHeight
+
+                            ColumnLayout {
+                                id: sidebarCol
+                                width: sidebarScroll.width - 10
+                                spacing: 4
 
                             // Quick Views
                             Text {
@@ -507,7 +596,10 @@ ApplicationWindow {
                                     TapHandler { onTapped: backend.setActiveJournal(journalRow.modelData) }
                                     TapHandler {
                                         acceptedButtons: Qt.RightButton
-                                        onTapped: journalDialog.openEditIcon(journalRow.modelData)
+                                        onTapped: function(eventPoint) {
+                                            var pt = journalRow.mapToItem(null, eventPoint.position.x, eventPoint.position.y);
+                                            win.openJournalContextMenu(journalRow.modelData, pt.x, pt.y);
+                                        }
                                     }
                                 }
                             }
@@ -561,6 +653,15 @@ ApplicationWindow {
                                     TapHandler { onTapped: backend.setTagFilter(modelData.name) }
                                 }
                             }
+                            }
+                        }
+
+                        JournalScrollBar {
+                            targetFlickable: sidebarScroll
+                            orientation: Qt.Vertical
+                            anchors.top: parent.top
+                            anchors.bottom: parent.bottom
+                            anchors.right: parent.right
                         }
                     }
 
@@ -669,46 +770,60 @@ ApplicationWindow {
 
                     Rectangle { Layout.fillWidth: true; height: 1; color: theme.border }
 
-                    ListView {
-                        id: entryList
+                    Item {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        clip: true
-                        model: backend.entries
-                        boundsBehavior: Flickable.StopAtBounds
 
-                        delegate: EntryCard {
-                            width: entryList.width
-                            selected: (modelData ? modelData.id : "") === backend.selectedId
-                            onClicked: {
-                                if (modelData) {
-                                    backend.selectEntry(modelData.id);
-                                    win.workspaceMode = "editor";
+                        ListView {
+                            id: entryList
+                            anchors.fill: parent
+                            clip: true
+                            model: backend.entries
+                            boundsBehavior: Flickable.StopAtBounds
+
+                            delegate: EntryCard {
+                                width: entryList.width
+                                selected: (modelData ? modelData.id : "") === backend.selectedId
+                                onClicked: {
+                                    if (modelData) {
+                                        backend.selectEntry(modelData.id);
+                                        win.workspaceMode = "editor";
+                                    }
+                                }
+                                onContextMenuRequested: function(gx, gy) {
+                                    if (modelData)
+                                        win.openEntryContextMenu(modelData.id, gx, gy);
+                                }
+                            }
+
+                            ColumnLayout {
+                                anchors.centerIn: parent
+                                width: parent.width - 40
+                                spacing: 10
+                                visible: entryList.count === 0
+
+                                Text {
+                                    Layout.alignment: Qt.AlignHCenter
+                                    text: "📓"
+                                    font.pixelSize: 32
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    horizontalAlignment: Text.AlignHCenter
+                                    text: qsTr("No matching entries yet.\nPress Ctrl+N to write your first reflection.")
+                                    color: theme.muted
+                                    font.pixelSize: 12
+                                    wrapMode: Text.Wrap
                                 }
                             }
                         }
 
-                        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
-
-                        ColumnLayout {
-                            anchors.centerIn: parent
-                            width: parent.width - 40
-                            spacing: 10
-                            visible: entryList.count === 0
-
-                            Text {
-                                Layout.alignment: Qt.AlignHCenter
-                                text: "📓"
-                                font.pixelSize: 32
-                            }
-                            Text {
-                                Layout.fillWidth: true
-                                horizontalAlignment: Text.AlignHCenter
-                                text: qsTr("No matching entries yet.\nPress Ctrl+N to write your first reflection.")
-                                color: theme.muted
-                                font.pixelSize: 12
-                                wrapMode: Text.Wrap
-                            }
+                        JournalScrollBar {
+                            targetFlickable: entryList
+                            orientation: Qt.Vertical
+                            anchors.top: parent.top
+                            anchors.bottom: parent.bottom
+                            anchors.right: parent.right
                         }
                     }
                 }
@@ -1147,17 +1262,24 @@ ApplicationWindow {
                             anchors.fill: parent
                             spacing: 0
 
-                            ScrollView {
+                            Item {
                                 Layout.fillWidth: true
                                 Layout.preferredWidth: 1
                                 Layout.fillHeight: true
                                 visible: win.viewMode === "edit" || win.viewMode === "split"
-                                clip: true
-                                contentWidth: availableWidth
 
-                                TextArea {
+                                Flickable {
+                                    id: editorScroll
+                                    anchors.fill: parent
+                                    clip: true
+                                    boundsBehavior: Flickable.StopAtBounds
+                                    contentWidth: width
+                                    contentHeight: Math.max(height, bodyEditor.contentHeight + bodyEditor.topPadding + bodyEditor.bottomPadding)
+
+                                    TextArea {
                                     id: bodyEditor
-                                    width: parent.width
+                                    width: editorScroll.width
+                                    height: Math.max(editorScroll.height, contentHeight + topPadding + bottomPadding)
                                     text: backend.selectedBody
                                     wrapMode: TextEdit.Wrap
                                     color: theme.foreground
@@ -1165,105 +1287,55 @@ ApplicationWindow {
                                     selectedTextColor: theme.accentForeground
                                     font.pixelSize: 14
                                     padding: 18
+                                    rightPadding: 22
                                     background: null
                                     Component.onCompleted: backend.attachHighlighter(bodyEditor.textDocument)
+
+                                    onCursorRectangleChanged: {
+                                        var r = cursorRectangle;
+                                        if (r.y < editorScroll.contentY)
+                                            editorScroll.contentY = Math.max(0, r.y - 12);
+                                        else if (r.y + r.height + 24 > editorScroll.contentY + editorScroll.height)
+                                            editorScroll.contentY = Math.max(0, Math.min(editorScroll.contentHeight - editorScroll.height, r.y + r.height + 24 - editorScroll.height));
+                                    }
 
                                     onTextChanged: {
                                         if (text !== backend.selectedBody)
                                             backend.updateBody(text);
                                     }
 
-                                    TapHandler {
-                                        acceptedButtons: Qt.RightButton
-                                        onTapped: function(eventPoint) {
-                                            var clickIdx = bodyEditor.positionAt(eventPoint.position.x, eventPoint.position.y);
-                                            if (bodyEditor.selectedText.length === 0 && clickIdx >= 0)
-                                                bodyEditor.cursorPosition = clickIdx;
-                                            win.prepareContextMenu(clickIdx >= 0 ? clickIdx : bodyEditor.cursorPosition);
-                                            editorContextMenu.popup();
-                                        }
-                                    }
-
-                                    Menu {
-                                        id: editorContextMenu
-                                        Material.theme: theme.isDark ? Material.Dark : Material.Light
-                                        Material.accent: theme.accent
-
-                                        Instantiator {
-                                            model: win.contextIssueItems
-                                            delegate: MenuItem {
-                                                required property var modelData
-                                                text: modelData.text
-                                                enabled: modelData.actionType !== "noop"
-                                                onTriggered: {
-                                                    if (modelData.actionType === "replace")
-                                                        backend.applyTextReplacement(modelData.start, modelData.length, modelData.value);
-                                                    else if (modelData.actionType === "add_dict")
-                                                        backend.addWordToPersonalDictionary(modelData.value);
-                                                    else if (modelData.actionType === "ignore_once")
-                                                        backend.ignoreWordForSession(modelData.value);
-                                                    else if (modelData.actionType === "ignore_rule")
-                                                        backend.ignoreGrammarRule(modelData.value);
-                                                }
-                                            }
-                                            onObjectAdded: function(index, object) { editorContextMenu.insertItem(index, object) }
-                                            onObjectRemoved: function(index, object) { editorContextMenu.removeItem(object) }
-                                        }
-
-                                        MenuSeparator {
-                                            visible: win.contextIssueItems.length > 0
-                                            height: visible ? implicitHeight : 0
-                                        }
-
-                                        MenuItem { text: qsTr("Heading 1 (#)"); onTriggered: win.toggleMarkdownLinePrefix("# ") }
-                                        MenuItem { text: qsTr("Heading 2 (##)"); onTriggered: win.toggleMarkdownLinePrefix("## ") }
-                                        MenuItem { text: qsTr("Heading 3 (###)"); onTriggered: win.toggleMarkdownLinePrefix("### ") }
-                                        MenuSeparator { }
-                                        MenuItem { text: qsTr("Bold"); onTriggered: win.applyMarkdownWrap("**", "**", qsTr("bold text")) }
-                                        MenuItem { text: qsTr("Italic"); onTriggered: win.applyMarkdownWrap("*", "*", qsTr("italic text")) }
-                                        MenuItem { text: qsTr("Underline"); onTriggered: win.applyMarkdownWrap("<u>", "</u>", qsTr("underlined")) }
-                                        MenuItem { text: qsTr("Strikethrough"); onTriggered: win.applyMarkdownWrap("~~", "~~", qsTr("strikethrough")) }
-                                        MenuSeparator { }
-                                        MenuItem { text: qsTr("Blockquote (>)"); onTriggered: win.toggleMarkdownLinePrefix("> ") }
-                                        MenuItem { text: qsTr("Inline Code (`)"); onTriggered: win.applyMarkdownWrap("`", "`", qsTr("code")) }
-                                        MenuItem { text: qsTr("Code Block (```)"); onTriggered: win.insertMarkdownCodeBlock() }
-                                        MenuItem { text: qsTr("Bullet List (-)"); onTriggered: win.toggleMarkdownLinePrefix("- ") }
-                                        MenuItem { text: qsTr("Numbered List (1.)"); onTriggered: win.toggleMarkdownLinePrefix("1. ") }
-                                        MenuItem { text: qsTr("Checklist (- [ ])"); onTriggered: win.toggleMarkdownLinePrefix("- [ ] ") }
-                                        MenuItem { text: qsTr("Horizontal Rule (---)"); onTriggered: win.insertHorizontalRule() }
-                                        MenuSeparator { }
-                                        MenuItem {
-                                            text: qsTr("Cut")
-                                            enabled: bodyEditor.selectedText.length > 0
-                                            onTriggered: bodyEditor.cut()
-                                        }
-                                        MenuItem {
-                                            text: qsTr("Copy")
-                                            enabled: bodyEditor.selectedText.length > 0
-                                            onTriggered: bodyEditor.copy()
-                                        }
-                                        MenuItem {
-                                            text: qsTr("Paste (Text / Image)")
-                                            onTriggered: {
-                                                if (!backend.pasteFromClipboard(bodyEditor.cursorPosition))
-                                                    bodyEditor.paste();
+                                        TapHandler {
+                                            acceptedButtons: Qt.RightButton
+                                            onTapped: function(eventPoint) {
+                                                var clickIdx = bodyEditor.positionAt(eventPoint.position.x, eventPoint.position.y);
+                                                if (bodyEditor.selectedText.length === 0 && clickIdx >= 0)
+                                                    bodyEditor.cursorPosition = clickIdx;
+                                                var pos = clickIdx >= 0 ? clickIdx : bodyEditor.cursorPosition;
+                                                var pt = bodyEditor.mapToItem(null, eventPoint.position.x, eventPoint.position.y);
+                                                editorContextPopup.issue = backend.issueAtCursor(pos);
+                                                editorContextPopup.hasSelection = bodyEditor.selectedText.length > 0;
+                                                editorContextPopup.hasText = bodyEditor.text.length > 0;
+                                                editorContextPopup.openAt(pt.x, pt.y, win.width, win.height);
                                             }
                                         }
-                                        MenuItem {
-                                            text: qsTr("Select All")
-                                            enabled: bodyEditor.text.length > 0
-                                            onTriggered: bodyEditor.selectAll()
+
+                                        Text {
+                                            x: 18
+                                            y: 18
+                                            text: qsTr("Write your thoughts in Markdown... Right-click to format or Ctrl+V to paste images.")
+                                            color: theme.muted
+                                            font.pixelSize: 14
+                                            visible: bodyEditor.text === ""
                                         }
                                     }
+                                }
 
-                                    Text {
-                                        x: 18
-                                        y: 18
-                                        text: qsTr("Write your thoughts in Markdown... Right-click to format or Ctrl+V to paste images.")
-                                        color: theme.muted
-                                        font.pixelSize: 14
-                                        visible: bodyEditor.text === ""
-                                    }
+                                JournalScrollBar {
+                                    targetFlickable: editorScroll
+                                    orientation: Qt.Vertical
+                                    anchors.top: parent.top
+                                    anchors.bottom: parent.bottom
+                                    anchors.right: parent.right
                                 }
                             }
 
@@ -1274,25 +1346,54 @@ ApplicationWindow {
                                 visible: win.viewMode === "split"
                             }
 
-                            ScrollView {
+                            Item {
                                 Layout.fillWidth: true
                                 Layout.preferredWidth: 1
                                 Layout.fillHeight: true
                                 visible: win.viewMode === "preview" || win.viewMode === "split"
-                                clip: true
-                                contentWidth: availableWidth
 
-                                TextArea {
-                                    width: parent.width
-                                    readOnly: true
-                                    textFormat: TextEdit.MarkdownText
-                                    text: backend.selectedPreviewMarkdown
-                                    wrapMode: TextEdit.Wrap
-                                    color: theme.foreground
-                                    font.pixelSize: 14
-                                    padding: 18
-                                    background: null
-                                    onLinkActivated: function(link) { Qt.openUrlExternally(link) }
+                                Flickable {
+                                    id: previewScroll
+                                    anchors.fill: parent
+                                    clip: true
+                                    boundsBehavior: Flickable.StopAtBounds
+                                    contentWidth: width
+                                    contentHeight: Math.max(height, previewArea.contentHeight + previewArea.topPadding + previewArea.bottomPadding)
+
+                                    TextArea {
+                                        id: previewArea
+                                        width: previewScroll.width
+                                        height: Math.max(previewScroll.height, contentHeight + topPadding + bottomPadding)
+                                        readOnly: true
+                                        textFormat: TextEdit.MarkdownText
+                                        text: {
+                                            var _body = backend.selectedPreviewMarkdown;
+                                            return backend.previewMarkdownForWidth(Math.max(200, Math.floor(previewScroll.width - 44)));
+                                        }
+                                        wrapMode: TextEdit.Wrap
+                                        color: theme.foreground
+                                        font.pixelSize: 14
+                                        padding: 18
+                                        rightPadding: 24
+                                        background: null
+                                        onLinkActivated: function(link) { Qt.openUrlExternally(link) }
+
+                                        TapHandler {
+                                            acceptedButtons: Qt.RightButton
+                                            onTapped: function(eventPoint) {
+                                                var pt = previewArea.mapToItem(null, eventPoint.position.x, eventPoint.position.y);
+                                                win.openPreviewContextMenu(pt.x, pt.y);
+                                            }
+                                        }
+                                    }
+                                }
+
+                                JournalScrollBar {
+                                    targetFlickable: previewScroll
+                                    orientation: Qt.Vertical
+                                    anchors.top: parent.top
+                                    anchors.bottom: parent.bottom
+                                    anchors.right: parent.right
                                 }
                             }
                         }
@@ -1365,6 +1466,95 @@ ApplicationWindow {
                     }
                 }
             }
+            }
+        }
+
+        JournalScrollBar {
+            targetFlickable: mainScroll
+            orientation: Qt.Horizontal
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+        }
+        JournalScrollBar {
+            targetFlickable: mainScroll
+            orientation: Qt.Vertical
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            anchors.right: parent.right
+        }
+
+        EditorContextPopup {
+            id: editorContextPopup
+            objectName: "editorContextPopup"
+            onReplaceRequested: function(start, length, replacement) {
+                backend.applyTextReplacement(start, length, replacement);
+            }
+            onAddDictionaryRequested: function(word) {
+                backend.addWordToPersonalDictionary(word);
+            }
+            onIgnoreOnceRequested: function(word) {
+                backend.ignoreWordForSession(word);
+            }
+            onIgnoreRuleRequested: function(ruleId) {
+                backend.ignoreGrammarRule(ruleId);
+            }
+            onFormatAction: function(actionId) {
+                win.runEditorFormatAction(actionId);
+            }
+            onCutRequested: bodyEditor.cut()
+            onCopyRequested: bodyEditor.copy()
+            onPasteRequested: {
+                if (!backend.pasteFromClipboard(bodyEditor.cursorPosition))
+                    bodyEditor.paste();
+            }
+            onSelectAllRequested: bodyEditor.selectAll()
+        }
+
+        CompactContextMenu {
+            id: compactContextMenu
+            onActionTriggered: function(action) {
+                if (action === "j_filter") {
+                    win.workspaceMode = "editor";
+                    backend.setActiveJournal(win.contextTarget);
+                } else if (action === "j_new_entry") {
+                    win.workspaceMode = "editor";
+                    backend.setActiveJournal(win.contextTarget);
+                    backend.newEntry();
+                    bodyEditor.forceActiveFocus();
+                } else if (action === "j_icon") {
+                    journalDialog.openEditIcon(win.contextTarget);
+                } else if (action === "j_pdf") {
+                    backend.setActiveJournal(win.contextTarget);
+                    exportPdfDialog.open();
+                } else if (action === "j_dayone") {
+                    backend.setActiveJournal(win.contextTarget);
+                    importExportDialog.open();
+                } else if (action === "j_new_journal") {
+                    journalDialog.openCreate();
+                } else if (action === "e_open") {
+                    backend.selectEntry(win.contextTarget);
+                    win.workspaceMode = "editor";
+                } else if (action === "e_meta") {
+                    backend.selectEntry(win.contextTarget);
+                    metadataDialog.open();
+                } else if (action === "e_pdf") {
+                    backend.selectEntry(win.contextTarget);
+                    exportPdfDialog.open();
+                } else if (action === "e_delete") {
+                    backend.selectEntry(win.contextTarget);
+                    backend.deleteCurrentEntry();
+                } else if (action === "p_copy") {
+                    previewArea.copy();
+                } else if (action === "p_edit") {
+                    win.viewMode = "edit";
+                } else if (action === "p_split") {
+                    win.viewMode = "split";
+                } else if (action === "p_proof") {
+                    proofreadDialog.open();
+                } else if (action === "p_pdf") {
+                    exportPdfDialog.open();
+                }
             }
         }
 
