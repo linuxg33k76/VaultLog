@@ -149,11 +149,26 @@ QString findDayOneAssetFile(const QString &dirPath, const QString &md5, const QS
     return {};
 }
 
+bool shouldNotifyProgress(int done, int total) {
+    if (total <= 0)
+        return true;
+    if (done <= 1 || done >= total)
+        return true;
+    const int step = total > 200 ? 10 : (total > 40 ? 5 : 1);
+    return (done % step) == 0;
+}
+
+void reportProgress(const ImportExportProgress &progress, int done, int total, const QString &stage) {
+    if (progress && shouldNotifyProgress(done, total))
+        progress(done, total, stage);
+}
+
 } // namespace
 
 ImportExportResult ImportExport::importObsidianVault(const Storage &storage,
                                                      const QString &vaultDir,
-                                                     const QString &targetJournal) {
+                                                     const QString &targetJournal,
+                                                     const ImportExportProgress &progress) {
     ImportExportResult result;
     const QDir root(vaultDir);
     if (!root.exists()) {
@@ -172,6 +187,8 @@ ImportExportResult ImportExport::importObsidianVault(const Storage &storage,
     QStringList markdownFiles;
     QHash<QString, QString> byRelPath;
     QHash<QString, QString> byFileName;
+
+    reportProgress(progress, 0, 0, QObject::tr("Working... Scanning Obsidian vault..."));
 
     QDirIterator it(vaultDir, QDir::Files, QDirIterator::Subdirectories);
     while (it.hasNext()) {
@@ -194,7 +211,13 @@ ImportExportResult ImportExport::importObsidianVault(const Storage &storage,
         return result;
     }
 
+    const int totalNotes = markdownFiles.size();
+    int processedNotes = 0;
     for (const QString &mdPath : markdownFiles) {
+        ++processedNotes;
+        reportProgress(progress, processedNotes, totalNotes,
+                       QObject::tr("Working... Importing Obsidian notes (%1 / %2)")
+                           .arg(processedNotes).arg(totalNotes));
         QFile f(mdPath);
         if (!f.open(QIODevice::ReadOnly))
             continue;
@@ -314,7 +337,8 @@ ImportExportResult ImportExport::importObsidianVault(const Storage &storage,
 
 ImportExportResult ImportExport::importDayOne(const Storage &storage,
                                               const QString &sourcePath,
-                                              const QString &targetJournal) {
+                                              const QString &targetJournal,
+                                              const ImportExportProgress &progress) {
     ImportExportResult result;
     const QFileInfo srcInfo(sourcePath);
     if (!srcInfo.exists()) {
@@ -327,6 +351,7 @@ ImportExportResult ImportExport::importDayOne(const Storage &storage,
     QString baseDir;
 
     if (srcInfo.isFile() && srcInfo.suffix().toLower() == "zip") {
+        reportProgress(progress, 0, 0, QObject::tr("Working... Extracting DayOne archive..."));
         QString err;
         if (!extractZip(sourcePath, tempDir.path(), &err)) {
             result.error = err;
@@ -378,7 +403,13 @@ ImportExportResult ImportExport::importDayOne(const Storage &storage,
         const QString photosDir = QDir(jsonParentDir).exists("photos") ? (jsonParentDir + "/photos") : (baseDir + "/photos");
         const QString pdfsDir = QDir(jsonParentDir).exists("pdfs") ? (jsonParentDir + "/pdfs") : (baseDir + "/pdfs");
 
+        const int totalEntries = entriesArr.size();
+        int processedEntries = 0;
         for (const QJsonValue &val : entriesArr) {
+            ++processedEntries;
+            reportProgress(progress, processedEntries, totalEntries,
+                           QObject::tr("Working... Importing DayOne entries (%1 / %2)")
+                               .arg(processedEntries).arg(totalEntries));
             const QJsonObject obj = val.toObject();
             JournalEntry entry;
             entry.journal = defaultJournal;
@@ -490,7 +521,8 @@ ImportExportResult ImportExport::importDayOne(const Storage &storage,
 }
 
 ImportExportResult ImportExport::exportToDayOne(const QList<JournalEntry> &entries,
-                                                const QString &outputZipPath) {
+                                                const QString &outputZipPath,
+                                                const ImportExportProgress &progress) {
     ImportExportResult result;
     if (entries.isEmpty()) {
         result.error = QObject::tr("No entries available to export.");
@@ -508,7 +540,13 @@ ImportExportResult ImportExport::exportToDayOne(const QList<JournalEntry> &entri
     stageDir.mkpath("pdfs");
 
     QJsonArray jsonEntries;
+    const int totalEntries = entries.size();
+    int processedEntries = 0;
     for (const JournalEntry &e : entries) {
+        ++processedEntries;
+        reportProgress(progress, processedEntries, totalEntries,
+                       QObject::tr("Working... Exporting DayOne archive (%1 / %2)")
+                           .arg(processedEntries).arg(totalEntries));
         QJsonObject obj;
         const QString entryUuid = QUuid::createUuid().toString(QUuid::Id128).toUpper();
         const QDateTime utc = e.dateTime.toUTC();

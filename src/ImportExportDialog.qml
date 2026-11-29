@@ -9,7 +9,7 @@ Dialog {
     modal: true
     anchors.centerIn: parent
     width: Math.min(540, parent ? parent.width - 32 : 540)
-    height: Math.min(impExpCol.implicitHeight + 90, parent ? parent.height - 32 : 560)
+    height: Math.min(impExpCol.implicitHeight + footerCol.implicitHeight + 100, parent ? parent.height - 32 : 700)
 
     Material.theme: theme.isDark ? Material.Dark : Material.Light
     Material.accent: theme.accent
@@ -72,7 +72,7 @@ Dialog {
         ColumnLayout {
             id: impExpCol
             width: parent.width
-            spacing: 14
+            spacing: 10
 
         Label {
             text: qsTr("Import from Obsidian Vault")
@@ -103,12 +103,13 @@ Dialog {
                 id: obsidianTargetField
                 Layout.fillWidth: true
                 text: "Obsidian"
+                enabled: !backend.importExportBusy
                 placeholderText: qsTr("Enter new or existing journal name")
             }
             Button {
                 highlighted: true
                 text: qsTr("Choose Vault Folder...")
-                enabled: obsidianTargetField.text.trim().length > 0
+                enabled: obsidianTargetField.text.trim().length > 0 && !backend.importExportBusy
                 onClicked: backend.importObsidianDialog(obsidianTargetField.text.trim())
             }
         }
@@ -156,6 +157,7 @@ Dialog {
 
             Button {
                 text: qsTr("Choose .zip / JSON...")
+                enabled: !backend.importExportBusy
                 onClicked: backend.pickDayOneImportFile()
             }
         }
@@ -233,6 +235,7 @@ Dialog {
                 id: dayOneTargetField
                 Layout.fillWidth: true
                 text: "DayOne"
+                enabled: !backend.importExportBusy
                 placeholderText: qsTr("Name for imported journal")
                 onTextEdited: dialog.dayOneNameEdited = true
             }
@@ -240,7 +243,7 @@ Dialog {
             Button {
                 id: existingJournalBtn
                 text: qsTr("Existing ▾")
-                enabled: backend.journals.length > 0
+                enabled: backend.journals.length > 0 && !backend.importExportBusy
                 onClicked: existingJournalMenu.popup(existingJournalBtn, 0, existingJournalBtn.height + 4)
 
                 Menu {
@@ -270,9 +273,11 @@ Dialog {
             Item { Layout.fillWidth: true }
             Button {
                 highlighted: true
-                enabled: dialog.selectedDayOnePath !== "" && dayOneTargetField.text.trim().length > 0
-                text: qsTr("Import into \"%1\"").arg(dayOneTargetField.text.trim() || qsTr("DayOne"))
-                onClicked: backend.importDayOnePath(dialog.selectedDayOnePath, dayOneTargetField.text.trim(), dialog.dayOneSelectedIcon)
+                enabled: dialog.selectedDayOnePath !== "" && dayOneTargetField.text.trim().length > 0 && !backend.importExportBusy
+                text: backend.importExportBusy
+                      ? qsTr("Working...")
+                      : qsTr("Import into \"%1\"").arg(dayOneTargetField.text.trim() || qsTr("DayOne"))
+                onClicked: backend.startDayOneImport(dialog.selectedDayOnePath, dayOneTargetField.text.trim(), dialog.dayOneSelectedIcon)
             }
         }
 
@@ -292,36 +297,96 @@ Dialog {
             ComboBox {
                 id: exportJournalBox
                 Layout.fillWidth: true
+                enabled: !backend.importExportBusy
                 model: dialog.exportJournalOptions
             }
             Button {
                 highlighted: true
                 text: qsTr("Export DayOne .zip...")
-                enabled: backend.totalEntries > 0
+                enabled: backend.totalEntries > 0 && !backend.importExportBusy
                 onClicked: {
                     var j = exportJournalBox.currentIndex > 0 ? dialog.exportJournalOptions[exportJournalBox.currentIndex] : "";
                     backend.exportDayOneDialog(j);
                 }
             }
         }
-
-        Label {
-            Layout.fillWidth: true
-            text: backend.importExportMessage
-            color: theme.accent
-            font.pixelSize: 11
-            wrapMode: Text.Wrap
-            visible: text !== ""
         }
+    }
 
-        RowLayout {
-            Layout.fillWidth: true
-            Item { Layout.fillWidth: true }
-            Button {
-                text: qsTr("Close")
-                onClicked: dialog.close()
+    footer: Item {
+        implicitHeight: footerCol.implicitHeight + 24
+
+        ColumnLayout {
+            id: footerCol
+            anchors.fill: parent
+            anchors.leftMargin: 24
+            anchors.rightMargin: 24
+            anchors.topMargin: 6
+            anchors.bottomMargin: 16
+            spacing: 8
+
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredHeight: workingCol.implicitHeight + 14
+                radius: Math.max(theme.radius, 6)
+                color: theme.surfaceElevated
+                border.color: theme.accent
+                border.width: 1
+                visible: backend.importExportBusy
+
+                ColumnLayout {
+                    id: workingCol
+                    anchors.fill: parent
+                    anchors.margins: 7
+                    spacing: 6
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 10
+
+                        BusyIndicator {
+                            Layout.preferredWidth: 22
+                            Layout.preferredHeight: 22
+                            running: backend.importExportBusy
+                        }
+
+                        Label {
+                            Layout.fillWidth: true
+                            text: backend.importExportStatusText !== "" ? backend.importExportStatusText : qsTr("Working...")
+                            color: theme.foreground
+                            font.bold: true
+                            font.pixelSize: 12
+                            elide: Text.ElideRight
+                        }
+                    }
+
+                    ProgressBar {
+                        Layout.fillWidth: true
+                        from: 0.0
+                        to: 1.0
+                        indeterminate: backend.importExportProgress < 0
+                        value: backend.importExportProgress >= 0 ? backend.importExportProgress : 0
+                    }
+                }
             }
-        }
+
+            Label {
+                Layout.fillWidth: true
+                text: backend.importExportMessage
+                color: theme.accent
+                font.pixelSize: 11
+                wrapMode: Text.Wrap
+                visible: text !== "" && !backend.importExportBusy
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                Item { Layout.fillWidth: true }
+                Button {
+                    text: qsTr("Close")
+                    onClicked: dialog.close()
+                }
+            }
         }
     }
 }

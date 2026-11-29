@@ -2,6 +2,7 @@
 
 #include "filepicker.h"
 #include "grammarchecker.h"
+#include "importexport.h"
 #include "journalhighlighter.h"
 #include "journaltypes.h"
 #include "notifier.h"
@@ -15,6 +16,7 @@
 #include <QPointer>
 #include <QSet>
 #include <QSettings>
+#include <QThread>
 #include <QTimer>
 #include <QVariantList>
 
@@ -76,6 +78,9 @@ class Backend : public QObject {
     Q_PROPERTY(QVariantList favoriteLocations READ favoriteLocations NOTIFY settingsChanged)
     Q_PROPERTY(QString statusMessage READ statusMessage NOTIFY statusChanged)
     Q_PROPERTY(QString importExportMessage READ importExportMessage NOTIFY importExportMessageChanged)
+    Q_PROPERTY(bool importExportBusy READ importExportBusy NOTIFY importExportBusyChanged)
+    Q_PROPERTY(QString importExportStatusText READ importExportStatusText NOTIFY importExportBusyChanged)
+    Q_PROPERTY(double importExportProgress READ importExportProgress NOTIFY importExportBusyChanged)
     Q_PROPERTY(bool isBusy READ isBusy NOTIFY busyChanged)
     Q_PROPERTY(QVariantList locationResults READ locationResults NOTIFY locationResultsChanged)
     Q_PROPERTY(QObject *rclone READ rclone CONSTANT)
@@ -171,7 +176,10 @@ public:
 
     QString statusMessage() const { return m_statusMessage; }
     QString importExportMessage() const { return m_importExportMessage; }
-    bool isBusy() const { return m_weather.busy() || m_rclone.syncing(); }
+    bool importExportBusy() const { return m_importExportBusy; }
+    QString importExportStatusText() const { return m_importExportStatusText; }
+    double importExportProgress() const { return m_importExportProgress; }
+    bool isBusy() const { return m_weather.busy() || m_rclone.syncing() || m_importExportBusy; }
     QVariantList locationResults() const { return m_locationResults; }
     QObject *rclone() { return &m_rclone; }
 
@@ -230,12 +238,16 @@ public:
 
     // Phase 2: Import, Export, PDF
     Q_INVOKABLE void importObsidianDialog(const QString &targetJournal);
+    Q_INVOKABLE void startObsidianImport(const QString &vaultDir, const QString &targetJournal);
     Q_INVOKABLE bool importObsidianPath(const QString &vaultDir, const QString &targetJournal);
     Q_INVOKABLE void pickDayOneImportFile();
     Q_INVOKABLE void importDayOneDialog(const QString &targetJournal, const QString &journalIcon = QString());
+    Q_INVOKABLE void startDayOneImport(const QString &sourcePath, const QString &targetJournal,
+                                         const QString &journalIcon = QString());
     Q_INVOKABLE bool importDayOnePath(const QString &sourcePath, const QString &targetJournal,
                                        const QString &journalIcon = QString());
     Q_INVOKABLE void exportDayOneDialog(const QString &journalFilter);
+    Q_INVOKABLE void startDayOneExport(const QString &journalFilter, const QString &outputZipPath);
     Q_INVOKABLE bool exportDayOnePath(const QString &journalFilter, const QString &outputZipPath);
     Q_INVOKABLE void exportPdfDialog(const QString &journalFilter, const QString &scopeMode,
                                         const QString &fromDateStr, const QString &toDateStr,
@@ -266,6 +278,7 @@ signals:
     void dirtyChanged();
     void statusChanged();
     void importExportMessageChanged();
+    void importExportBusyChanged();
     void busyChanged();
     void locationResultsChanged();
     void proofreadChanged();
@@ -287,6 +300,9 @@ private:
     void insertSnippetIntoBody(const QString &snippet, int cursorPosition);
     void recheckDiagnostics();
     void refreshHighlighter();
+    void runAsyncImportExport(const QString &initialStage,
+                              std::function<ImportExportResult(const ImportExportProgress &)> workerTask,
+                              std::function<void(const ImportExportResult &)> onFinishedOnMainThread);
 
     Theme *m_theme = nullptr;
     FilePicker *m_filePicker = nullptr;
@@ -332,6 +348,10 @@ private:
 
     QString m_statusMessage;
     QString m_importExportMessage;
+    bool m_importExportBusy = false;
+    QString m_importExportStatusText;
+    double m_importExportProgress = -1.0;
+    QPointer<QThread> m_importExportThread;
     QVariantList m_locationResults;
     QString m_pendingWeatherEntryId;
     QString m_pendingLocationEntryId;

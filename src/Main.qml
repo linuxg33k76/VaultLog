@@ -1481,9 +1481,27 @@ ApplicationWindow {
                                 TapHandler { onTapped: proofreadDialog.open() }
                             }
 
+                            RowLayout {
+                                visible: backend.importExportBusy
+                                spacing: 6
+
+                                BusyIndicator {
+                                    Layout.preferredWidth: 16
+                                    Layout.preferredHeight: 16
+                                    running: backend.importExportBusy
+                                }
+
+                                Text {
+                                    text: backend.importExportStatusText !== "" ? backend.importExportStatusText : qsTr("Working...")
+                                    color: theme.accent
+                                    font.pixelSize: 11
+                                    font.bold: true
+                                }
+                            }
+
                             Text {
                                 Layout.fillWidth: true
-                                text: backend.statusMessage
+                                text: backend.importExportBusy ? "" : backend.statusMessage
                                 color: theme.muted
                                 font.pixelSize: 11
                                 elide: Text.ElideMiddle

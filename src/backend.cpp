@@ -146,6 +146,8 @@ Backend::Backend(Theme *theme, FilePicker *filePicker, const QString &settingsOr
 }
 
 Backend::~Backend() {
+    if (m_importExportThread)
+        m_importExportThread->wait();
     if (m_dirty && m_hasSelection)
         saveCurrentEntry();
 }
@@ -1005,6 +1007,61 @@ void Backend::setThemePreset(const QString &preset) {
     m_settings.setValue("ui/themePreset", m_theme->preset());
 }
 
+void Backend::runAsyncImportExport(
+    const QString &initialStage,
+    std::function<ImportExportResult(const ImportExportProgress &)> workerTask,
+    std::function<void(const ImportExportResult &)> onFinishedOnMainThread) {
+    if (m_importExportBusy) {
+        setStatus(tr("An import or export operation is already working."));
+        return;
+    }
+
+    m_importExportBusy = true;
+    m_importExportProgress = -1.0;
+    m_importExportStatusText = initialStage.isEmpty() ? tr("Working...") : initialStage;
+    m_importExportMessage.clear();
+    emit importExportMessageChanged();
+    emit importExportBusyChanged();
+    emit busyChanged();
+    setStatus(m_importExportStatusText);
+
+    QPointer<Backend> self(this);
+    QThread *thread = QThread::create([self, workerTask = std::move(workerTask),
+                                       onFinishedOnMainThread = std::move(onFinishedOnMainThread)]() mutable {
+        const ImportExportProgress progressCb = [self](int done, int total, const QString &stage) {
+            if (!self)
+                return;
+            QMetaObject::invokeMethod(self, [self, done, total, stage]() {
+                if (!self || !self->m_importExportBusy)
+                    return;
+                self->m_importExportStatusText = stage.isEmpty() ? tr("Working...") : stage;
+                self->m_importExportProgress = (total > 0) ? std::clamp(double(done) / double(total), 0.0, 1.0) : -1.0;
+                emit self->importExportBusyChanged();
+                self->setStatus(self->m_importExportStatusText);
+            }, Qt::QueuedConnection);
+        };
+
+        const ImportExportResult res = workerTask(progressCb);
+        if (!self)
+            return;
+        QMetaObject::invokeMethod(self, [self, res, onFinishedOnMainThread = std::move(onFinishedOnMainThread)]() mutable {
+            if (!self)
+                return;
+            self->m_importExportBusy = false;
+            self->m_importExportProgress = -1.0;
+            self->m_importExportStatusText.clear();
+            emit self->importExportBusyChanged();
+            emit self->busyChanged();
+            if (onFinishedOnMainThread)
+                onFinishedOnMainThread(res);
+        }, Qt::QueuedConnection);
+    });
+
+    m_importExportThread = thread;
+    connect(thread, &QThread::finished, thread, &QObject::deleteLater);
+    thread->start();
+}
+
 void Backend::importObsidianDialog(const QString &targetJournal) {
     if (!m_filePicker) {
         setStatus(tr("File picker is unavailable."));
@@ -1018,8 +1075,24 @@ void Backend::importObsidianDialog(const QString &targetJournal) {
             return;
         }
         if (!path.isEmpty())
-            importObsidianPath(path, targetJournal);
+            startObsidianImport(path, targetJournal);
     });
+}
+
+void Backend::startObsidianImport(const QString &vaultDir, const QString &targetJournal) {
+    const Storage storageCopy(m_storage.rootDir());
+    runAsyncImportExport(
+        tr("Working... Scanning Obsidian vault..."),
+        [storageCopy, vaultDir, targetJournal](const ImportExportProgress &progress) {
+            return ImportExport::importObsidianVault(storageCopy, vaultDir, targetJournal, progress);
+        },
+        [this](const ImportExportResult &res) {
+            m_importExportMessage = res.ok ? res.summary : res.error;
+            emit importExportMessageChanged();
+            setStatus(m_importExportMessage);
+            if (res.ok)
+                reload();
+        });
 }
 
 bool Backend::importObsidianPath(const QString &vaultDir, const QString &targetJournal) {
@@ -1076,7 +1149,31 @@ void Backend::importDayOneDialog(const QString &targetJournal, const QString &jo
                 return;
             }
             if (!path.isEmpty())
-                importDayOnePath(path, targetJournal, journalIcon);
+                startDayOneImport(path, targetJournal, journalIcon);
+        });
+}
+
+void Backend::startDayOneImport(const QString &sourcePath, const QString &targetJournal,
+                                const QString &journalIcon) {
+    const Storage storageCopy(m_storage.rootDir());
+    const QString cleanedTarget = Storage::sanitizeJournalName(
+        targetJournal.trimmed().isEmpty() ? QStringLiteral("DayOne") : targetJournal.trimmed());
+    const QString cleanIcon = journalIcon.trimmed();
+
+    runAsyncImportExport(
+        tr("Working... Preparing DayOne import..."),
+        [storageCopy, sourcePath, cleanedTarget](const ImportExportProgress &progress) {
+            return ImportExport::importDayOne(storageCopy, sourcePath, cleanedTarget, progress);
+        },
+        [this, cleanedTarget, cleanIcon](const ImportExportResult &res) {
+            m_importExportMessage = res.ok ? res.summary : res.error;
+            emit importExportMessageChanged();
+            setStatus(m_importExportMessage);
+            if (res.ok) {
+                if (!cleanIcon.isEmpty())
+                    m_storage.setJournalIcon(cleanedTarget, cleanIcon);
+                reload();
+            }
         });
 }
 
@@ -1114,7 +1211,25 @@ void Backend::exportDayOneDialog(const QString &journalFilter) {
                 return;
             }
             if (!path.isEmpty())
-                exportDayOnePath(journalFilter, path);
+                startDayOneExport(journalFilter, path);
+        });
+}
+
+void Backend::startDayOneExport(const QString &journalFilter, const QString &outputZipPath) {
+    QList<JournalEntry> scoped;
+    for (const JournalEntry &e : m_allEntries) {
+        if (journalFilter.isEmpty() || e.journal == journalFilter)
+            scoped.append(e);
+    }
+    runAsyncImportExport(
+        tr("Working... Exporting DayOne archive..."),
+        [scoped, outputZipPath](const ImportExportProgress &progress) {
+            return ImportExport::exportToDayOne(scoped, outputZipPath, progress);
+        },
+        [this](const ImportExportResult &res) {
+            m_importExportMessage = res.ok ? res.summary : res.error;
+            emit importExportMessageChanged();
+            setStatus(m_importExportMessage);
         });
 }
 

@@ -426,6 +426,19 @@ private slots:
         QVERIFY(backend.journals().contains("Alpine Archive"));
         QCOMPARE(backend.journalIcons().value("Alpine Archive").toString(), QString("🏔️"));
         QCOMPARE(backend.journalCounts().value("Alpine Archive").toInt(), 1);
+
+        // Async DayOne import toggles importExportBusy ("Working...") then completes cleanly
+        QSignalSpy busySpy(&backend, &Backend::importExportBusyChanged);
+        backend.startDayOneImport(zipPath, "Async Archive", "✈️");
+        QVERIFY(backend.importExportBusy());
+        QVERIFY(backend.isBusy());
+        QVERIFY(backend.importExportStatusText().contains("Working"));
+        QTRY_VERIFY(!backend.importExportBusy());
+        QVERIFY(busySpy.count() >= 2);
+        QVERIFY(!backend.isBusy());
+        QVERIFY(backend.journals().contains("Async Archive"));
+        QCOMPARE(backend.journalIcons().value("Async Archive").toString(), QString("✈️"));
+        QCOMPARE(backend.journalCounts().value("Async Archive").toInt(), 1);
     }
 
     void mapTileProviderGeneratesOfflineFallback()
