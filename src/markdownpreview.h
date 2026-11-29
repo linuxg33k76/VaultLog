@@ -9,6 +9,7 @@ struct MarkdownPreviewTheme {
     QColor accent = QColor("#f5c542");
     QColor surfaceElevated = QColor("#252834");
     QColor border = QColor("#2c3140");
+    bool usePointUnits = false;
 };
 
 class MarkdownPreview {

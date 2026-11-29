@@ -220,8 +220,15 @@ QString MarkdownPreview::toHtml(const QString &markdown,
     normalized.replace('\r', '\n');
     const QStringList lines = normalized.split('\n');
 
+    const QString unit = theme.usePointUnits ? QStringLiteral("pt") : QStringLiteral("px");
+    const int baseSize = theme.usePointUnits ? 11 : 14;
+    const int codeSize = theme.usePointUnits ? 9 : 12;
+
     QString html;
-    html += QString("<div style=\"color:%1; font-size:14px;\">").arg(theme.foreground.name());
+    html += QString("<div style=\"color:%1; font-size:%2%3;\">")
+                .arg(theme.foreground.name())
+                .arg(baseSize)
+                .arg(unit);
 
     bool inCodeBlock = false;
     QStringList codeLines;
@@ -298,9 +305,11 @@ QString MarkdownPreview::toHtml(const QString &markdown,
                 html += QString(
                     "<table width=\"100%\" cellspacing=\"0\" cellpadding=\"10\" "
                     "style=\"margin-top:4px; margin-bottom:12px;\">"
-                    "<tr><td bgcolor=\"%1\"><pre style=\"margin:0; font-family:monospace; font-size:12px; color:%2;\">%3</pre></td></tr>"
+                    "<tr><td bgcolor=\"%1\"><pre style=\"margin:0; font-family:monospace; font-size:%2%3; color:%4;\">%5</pre></td></tr>"
                     "</table>")
-                    .arg(theme.surfaceElevated.name(), theme.foreground.name(), codeText);
+                    .arg(theme.surfaceElevated.name())
+                    .arg(codeSize)
+                    .arg(unit, theme.foreground.name(), codeText);
                 codeLines.clear();
                 inCodeBlock = false;
                 hasRenderedBlock = true;
@@ -331,27 +340,29 @@ QString MarkdownPreview::toHtml(const QString &markdown,
 
             if (hasRenderedBlock) {
                 // Explicit vertical line return spacer before subsequent heading sections
-                html += QStringLiteral("<p style=\"margin-top:0px; margin-bottom:0px; font-size:8px;\">&nbsp;</p>");
+                html += QString("<p style=\"margin-top:0; margin-bottom:0; font-size:%1%2;\">&nbsp;</p>")
+                            .arg(theme.usePointUnits ? 6 : 8)
+                            .arg(unit);
             }
 
-            int fontPx = 15;
+            int fontSz = theme.usePointUnits ? 12 : 15;
             int marginTop = 10;
             if (level == 1) {
-                fontPx = 21;
+                fontSz = theme.usePointUnits ? 16 : 21;
                 marginTop = hasRenderedBlock ? 12 : 2;
             } else if (level == 2) {
-                fontPx = 18;
+                fontSz = theme.usePointUnits ? 14 : 18;
                 marginTop = hasRenderedBlock ? 10 : 2;
             } else if (level == 3) {
-                fontPx = 15;
+                fontSz = theme.usePointUnits ? 12 : 15;
                 marginTop = hasRenderedBlock ? 8 : 2;
             }
 
-            html += QString("<h%1 style=\"margin-top:%2px; margin-bottom:8px; font-size:%3px; font-weight:bold; color:%4;\">%5</h%1>")
+            html += QString("<h%1 style=\"margin-top:%2px; margin-bottom:8px; font-size:%3%4; font-weight:bold; color:%5;\">%6</h%1>")
                         .arg(level)
                         .arg(marginTop)
-                        .arg(fontPx)
-                        .arg(theme.foreground.name(), inner);
+                        .arg(fontSz)
+                        .arg(unit, theme.foreground.name(), inner);
             hasRenderedBlock = true;
             continue;
         }
@@ -437,9 +448,11 @@ QString MarkdownPreview::toHtml(const QString &markdown,
         html += QString(
             "<table width=\"100%\" cellspacing=\"0\" cellpadding=\"10\" "
             "style=\"margin-top:4px; margin-bottom:12px;\">"
-            "<tr><td bgcolor=\"%1\"><pre style=\"margin:0; font-family:monospace; font-size:12px; color:%2;\">%3</pre></td></tr>"
+            "<tr><td bgcolor=\"%1\"><pre style=\"margin:0; font-family:monospace; font-size:%2%3; color:%4;\">%5</pre></td></tr>"
             "</table>")
-            .arg(theme.surfaceElevated.name(), theme.foreground.name(), codeText);
+            .arg(theme.surfaceElevated.name())
+            .arg(codeSize)
+            .arg(unit, theme.foreground.name(), codeText);
         hasRenderedBlock = true;
     }
 

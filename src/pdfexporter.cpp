@@ -1,4 +1,5 @@
 #include "pdfexporter.h"
+#include "markdownpreview.h"
 
 #include <QDir>
 #include <QFile>
@@ -116,34 +117,47 @@ bool PdfExporter::exportToPdf(const QList<JournalEntry> &entries,
     writer.setCreator(QStringLiteral("MyJournal"));
 
     QTextDocument doc;
-    doc.setDefaultStyleSheet(
-        "body { font-family: sans-serif; font-size: 10.5pt; color: #1d2129; }"
-        "h1.doc-title { font-size: 20pt; margin-bottom: 4pt; color: #111322; }"
-        "p.doc-sub { font-size: 9.5pt; color: #5c6675; margin-bottom: 18pt; }"
-        "div.entry-hdr { border-top: 1px solid #d5dbe5; padding-top: 12pt; margin-top: 14pt; }"
-        "p.entry-date { font-size: 9pt; color: #4a5568; font-weight: bold; margin: 0; }"
-        "h2.entry-title { font-size: 14pt; color: #111322; margin: 3pt 0 4pt 0; }"
-        "p.entry-meta { font-size: 8.5pt; color: #647082; margin: 0 0 8pt 0; }"
-        "p.entry-tags { font-size: 8.5pt; color: #2b82d9; margin: 4pt 0 8pt 0; }");
+    MarkdownPreviewTheme printTheme;
+    printTheme.foreground = QColor("#1d2129");
+    printTheme.muted = QColor("#5c6675");
+    printTheme.accent = QColor("#2b82d9");
+    printTheme.surfaceElevated = QColor("#f4f6f9");
+    printTheme.border = QColor("#d5dbe5");
+    printTheme.usePointUnits = true;
 
-    QTextCursor cursor(&doc);
-
-    // Document cover header
     const QString safeTitle = htmlEscape(documentTitle.isEmpty() ? QStringLiteral("MyJournal") : documentTitle);
-    const QString dateSpan = QString("%1 — %2 (%3 entries)")
+    const QString entryCountLabel = entries.size() == 1
+                                        ? QObject::tr("1 entry")
+                                        : QObject::tr("%1 entries").arg(entries.size());
+    const QString dateSpan = QString("%1 — %2 (%3)")
                                  .arg(entries.first().dateTime.toString("MMM d, yyyy"),
-                                      entries.last().dateTime.toString("MMM d, yyyy"))
-                                 .arg(entries.size());
-    cursor.insertHtml(QString("<h1 class='doc-title'>%1</h1><p class='doc-sub'>%2</p>")
-                          .arg(safeTitle, htmlEscape(dateSpan)));
+                                      entries.last().dateTime.toString("MMM d, yyyy"),
+                                      entryCountLabel);
 
-    int imgCounter = 0;
+    QString html;
+    html += "<!DOCTYPE html><html><head><meta charset=\"utf-8\"/><style>"
+            "body { font-family: sans-serif; font-size: 10.5pt; color: #1d2129; }"
+            "h1.doc-title { font-size: 20pt; margin: 0 0 4pt 0; color: #111322; }"
+            "p.doc-sub { font-size: 9.5pt; color: #5c6675; margin: 0 0 16pt 0; }"
+            "div.entry-hdr { border-top: 1px solid #d5dbe5; padding-top: 12pt; margin-top: 10pt; }"
+            "p.entry-date { font-size: 9pt; color: #4a5568; font-weight: bold; margin: 0 0 2pt 0; }"
+            "h2.entry-title { font-size: 14pt; color: #111322; margin: 2pt 0 4pt 0; }"
+            "p.entry-meta { font-size: 8.5pt; color: #647082; margin: 0 0 3pt 0; }"
+            "p.entry-tags { font-size: 8.5pt; color: #2b82d9; margin: 2pt 0 0 0; }"
+            "p.entry-gap { margin: 0; font-size: 8pt; line-height: 100%; }"
+            "div.entry-body { margin-top: 0; margin-bottom: 14pt; }"
+            "</style></head><body>";
+
+    html += QString("<h1 class='doc-title'>%1</h1><p class='doc-sub'>%2</p><hr style='color:#d5dbe5;'/>")
+                .arg(safeTitle, htmlEscape(dateSpan));
+
     for (int idx = 0; idx < entries.size(); ++idx) {
         const JournalEntry &e = entries[idx];
 
-        if (pageBreakPerEntry && idx > 0) {
-            cursor.insertHtml("<div style='page-break-before: always;'></div>");
-        }
+        if (pageBreakPerEntry && idx > 0)
+            html += QStringLiteral("<div style='page-break-before: always;'></div>");
+        else if (idx > 0)
+            html += QStringLiteral("<hr style='color:#d5dbe5;'/><p class='entry-gap'>&nbsp;</p>");
 
         const QString dateLine = QString("%1  ·  %2")
                                      .arg(e.dateTime.toString("dddd, MMMM d, yyyy  HH:mm"), e.journal);
@@ -156,60 +170,26 @@ bool PdfExporter::exportToPdf(const QList<JournalEntry> &entries,
         if (!e.location.isEmpty())
             metaParts << e.location;
 
-        QString headerHtml = QString("<div class='entry-hdr'><p class='entry-date'>%1</p><h2 class='entry-title'>%2</h2>")
-                                 .arg(htmlEscape(dateLine), htmlEscape(e.title));
+        html += QString("<div class='entry-hdr'><p class='entry-date'>%1</p><h2 class='entry-title'>%2</h2>")
+                    .arg(htmlEscape(dateLine), htmlEscape(e.title));
         if (!metaParts.isEmpty())
-            headerHtml += QString("<p class='entry-meta'>%1</p>").arg(htmlEscape(metaParts.join("  ·  ")));
+            html += QString("<p class='entry-meta'>%1</p>").arg(htmlEscape(metaParts.join("  ·  ")));
         if (!e.tags.isEmpty()) {
             QStringList hashTags;
             for (const QString &t : e.tags)
                 hashTags << ("#" + t);
-            headerHtml += QString("<p class='entry-tags'>%1</p>").arg(htmlEscape(hashTags.join("  ")));
+            html += QString("<p class='entry-tags'>%1</p>").arg(htmlEscape(hashTags.join("  ")));
         }
-        headerHtml += "</div>";
-        cursor.insertHtml(headerHtml);
+        // Explicit newline gap separating entry information from the entry body.
+        html += QStringLiteral("</div><p class='entry-gap'>&nbsp;</p>");
 
-        // Register entry image resources and render Markdown body into temporary doc.
-        QString bodyMd = e.body;
-        const QDir entryDir = QFileInfo(e.filePath).dir();
-        static const QRegularExpression imgRe(R"re(!\[([^\]]*)\]\((Assets/[^\)]+)\))re");
-
-        QTextDocument entryDoc;
-        int offset = 0;
-        QString rewrittenMd;
-        auto it = imgRe.globalMatch(bodyMd);
-        while (it.hasNext()) {
-            const auto m = it.next();
-            rewrittenMd += bodyMd.mid(offset, m.capturedStart() - offset);
-            const QString rel = m.captured(2);
-            const QString abs = QDir::cleanPath(entryDir.filePath(rel));
-            QImageReader reader(abs);
-            reader.setAutoTransform(true);
-            QImage img = reader.read();
-            if (!img.isNull()) {
-                if (img.width() > 680)
-                    img = img.scaledToWidth(680, Qt::SmoothTransformation);
-                const QString resKey = QString("entryimg_%1.png").arg(++imgCounter);
-                doc.addResource(QTextDocument::ImageResource, QUrl(resKey), img);
-                rewrittenMd += QString("![%1](%2)").arg(m.captured(1), resKey);
-            } else {
-                rewrittenMd += m.captured(0);
-            }
-            offset = m.capturedEnd();
-        }
-        rewrittenMd += bodyMd.mid(offset);
-
-        entryDoc.setMarkdown(rewrittenMd);
-        QString entryHtml = entryDoc.toHtml();
-        // Strip outer html/body wrapper when inserting into master cursor.
-        const int bodyStart = entryHtml.indexOf("<body");
-        const int bodyTagEnd = bodyStart >= 0 ? entryHtml.indexOf('>', bodyStart) : -1;
-        const int bodyEnd = entryHtml.lastIndexOf("</body>");
-        if (bodyTagEnd >= 0 && bodyEnd > bodyTagEnd)
-            entryHtml = entryHtml.mid(bodyTagEnd + 1, bodyEnd - bodyTagEnd - 1);
-
-        cursor.insertHtml(entryHtml + "<br/>");
+        const QString entryDirPath = e.filePath.isEmpty() ? QString() : QFileInfo(e.filePath).dir().absolutePath();
+        const QString bodyHtml = MarkdownPreview::toHtml(e.body, entryDirPath, 540, printTheme);
+        html += QString("<div class='entry-body'>%1</div>").arg(bodyHtml);
     }
+
+    html += QStringLiteral("</body></html>");
+    doc.setHtml(html);
 
     doc.print(&writer);
 
