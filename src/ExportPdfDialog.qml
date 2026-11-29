@@ -19,6 +19,14 @@ Dialog {
     property var journalOptions: []
     property var fileOptions: []
 
+    Connections {
+        target: backend
+        function onPdfExportSucceeded() {
+            if (dialog.visible)
+                dialog.close();
+        }
+    }
+
     function refreshOptions() {
         var jList = [qsTr("All Journals")];
         for (var i = 0; i < backend.journals.length; ++i)

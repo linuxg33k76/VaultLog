@@ -337,6 +337,19 @@ private slots:
         QVERIFY(pdfFile.open(QIODevice::ReadOnly));
         QVERIFY(pdfFile.size() > 1000);
         QVERIFY(pdfFile.read(5) == "%PDF-");
+
+        // Backend signal emits only on successful PDF export (used to auto-close ExportPdfDialog)
+        QTemporaryDir themeDir;
+        Theme theme(themeDir.path());
+        Backend backend(&theme, nullptr, "MyJournalTests", QUuid::createUuid().toString(QUuid::Id128));
+        backend.setDataRoot(dataDir.path());
+        QSignalSpy pdfSpy(&backend, &Backend::pdfExportSucceeded);
+        QVERIFY(!backend.exportPdfPath("Personal", "full", {}, {}, {}, {}, false, ""));
+        QCOMPARE(pdfSpy.count(), 0);
+        const QString backendPdfPath = dataDir.filePath("backend-journal.pdf");
+        QVERIFY(backend.exportPdfPath("Personal", "full", {}, {}, {}, {}, false, backendPdfPath));
+        QCOMPARE(pdfSpy.count(), 1);
+        QCOMPARE(pdfSpy.takeFirst().at(0).toString(), backendPdfPath);
     }
 
     void obsidianImportMigratesMarkdownAndAssets()

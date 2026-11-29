@@ -1334,6 +1334,7 @@ bool Backend::exportPdfPath(const QString &journalFilter, const QString &scopeMo
     }
     m_importExportMessage = tr("Exported %1 entries to %2").arg(scoped.size()).arg(QFileInfo(outputPdfPath).fileName());
     emit importExportMessageChanged();
+    emit pdfExportSucceeded(outputPdfPath);
     setStatus(m_importExportMessage);
     return true;
 }

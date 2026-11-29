@@ -296,6 +296,7 @@ signals:
     void diagnosticsChanged();
     void insertMarkdownSnippet(const QString &snippet);
     void dayOneImportFileSelected(const QString &path, const QString &suggestedJournal);
+    void pdfExportSucceeded(const QString &outputPath);
 
 private:
     void rebuildFilteredEntries(bool syncSelectionToFilter = false);
