@@ -25,6 +25,8 @@ class Backend : public QObject {
 
     // Storage & filtering
     Q_PROPERTY(QString dataRoot READ dataRoot WRITE setDataRoot NOTIFY settingsChanged)
+    Q_PROPERTY(bool needsDataRootSetup READ needsDataRootSetup NOTIFY dataRootSetupChanged)
+    Q_PROPERTY(QString defaultSuggestedDataRoot READ defaultSuggestedDataRoot CONSTANT)
     Q_PROPERTY(QStringList journals READ journals NOTIFY libraryChanged)
     Q_PROPERTY(QString activeJournal READ activeJournal WRITE setActiveJournal NOTIFY filterChanged)
     Q_PROPERTY(QString searchQuery READ searchQuery WRITE setSearchQuery NOTIFY filterChanged)
@@ -108,6 +110,10 @@ public:
 
     QString dataRoot() const { return m_storage.rootDir(); }
     Q_INVOKABLE void setDataRoot(const QString &path);
+    bool needsDataRootSetup() const { return m_needsDataRootSetup; }
+    QString defaultSuggestedDataRoot() const { return m_defaultSuggestedDataRoot; }
+    Q_INVOKABLE void pickSetupDataRoot();
+    Q_INVOKABLE bool completeDataRootSetup(const QString &path);
 
     QStringList journals() const { return m_journals; }
     QString activeJournal() const { return m_activeJournal; }
@@ -275,6 +281,8 @@ public:
 
 signals:
     void settingsChanged();
+    void dataRootSetupChanged();
+    void setupDataRootPicked(const QString &path);
     void libraryChanged();
     void filterChanged();
     void selectionChanged();
@@ -351,6 +359,8 @@ private:
 
     QString m_statusMessage;
     QString m_importExportMessage;
+    bool m_needsDataRootSetup = false;
+    QString m_defaultSuggestedDataRoot;
     bool m_importExportBusy = false;
     QString m_importExportStatusText;
     double m_importExportProgress = -1.0;

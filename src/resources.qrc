@@ -9,6 +9,7 @@
         <file alias="JournalDialog.qml">JournalDialog.qml</file>
         <file alias="ProofreadDialog.qml">ProofreadDialog.qml</file>
         <file alias="SettingsDialog.qml">SettingsDialog.qml</file>
+        <file alias="SetupStorageDialog.qml">SetupStorageDialog.qml</file>
         <file alias="ExportPdfDialog.qml">ExportPdfDialog.qml</file>
         <file alias="ImportExportDialog.qml">ImportExportDialog.qml</file>
         <file alias="HelpOverlay.qml">HelpOverlay.qml</file>

@@ -1622,8 +1622,14 @@ ApplicationWindow {
             }
         }
         SettingsDialog { id: settingsDialog }
+        SetupStorageDialog { id: setupStorageDialog }
         ExportPdfDialog { id: exportPdfDialog }
         ImportExportDialog { id: importExportDialog }
         HelpOverlay { id: helpOverlay }
+
+        Component.onCompleted: {
+            if (backend.needsDataRootSetup)
+                setupStorageDialog.open();
+        }
     }
 }

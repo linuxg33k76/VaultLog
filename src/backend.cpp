@@ -30,7 +30,11 @@ Backend::Backend(Theme *theme, FilePicker *filePicker, const QString &settingsOr
       m_filePicker(filePicker),
       m_settings(settingsOrg, settingsApp),
       m_spellChecker(extraDictDir) {
-    m_storage.setRootDir(m_settings.value("storage/dataRoot").toString());
+    const QString configuredRoot = m_settings.value("storage/dataRoot").toString().trimmed();
+    m_needsDataRootSetup = configuredRoot.isEmpty();
+    Storage defaultProbe;
+    m_defaultSuggestedDataRoot = defaultProbe.rootDir();
+    m_storage.setRootDir(configuredRoot);
     m_spellChecker.setPersonalDictionaryPath(m_storage.rootDir() + "/.myjournal_dictionary.txt");
     m_spellCheckEnabled = m_settings.value("editor/spellCheck", true).toBool();
     m_grammarCheckEnabled = m_settings.value("editor/grammarCheck", true).toBool();
@@ -142,8 +146,10 @@ Backend::Backend(Theme *theme, FilePicker *filePicker, const QString &settingsOr
         setStatus(msg);
     });
 
-    m_storage.ensureDefaultJournal();
-    reload();
+    if (!m_needsDataRootSetup) {
+        m_storage.ensureDefaultJournal();
+        reload();
+    }
 }
 
 Backend::~Backend() {
@@ -155,8 +161,38 @@ Backend::~Backend() {
 
 void Backend::setDataRoot(const QString &path) {
     const QString cleaned = QDir::cleanPath(path.trimmed());
-    if (cleaned.isEmpty() || cleaned == m_storage.rootDir())
+    if (cleaned.isEmpty())
         return;
+    if (cleaned == m_storage.rootDir() && !m_needsDataRootSetup)
+        return;
+    completeDataRootSetup(cleaned);
+}
+
+void Backend::pickSetupDataRoot() {
+    if (!m_filePicker) {
+        setStatus(tr("File picker is unavailable."));
+        return;
+    }
+    m_filePicker->openDirectory(tr("Choose Primary Journal Storage Folder"), [this](const QString &path, const QString &err) {
+        if (!err.isEmpty()) {
+            setStatus(err);
+            return;
+        }
+        if (!path.isEmpty())
+            emit setupDataRootPicked(QDir::cleanPath(path.trimmed()));
+    });
+}
+
+bool Backend::completeDataRootSetup(const QString &path) {
+    const QString cleaned = QDir::cleanPath(path.trimmed());
+    if (cleaned.isEmpty()) {
+        setStatus(tr("Please choose a valid folder path."));
+        return false;
+    }
+    if (!QDir().mkpath(cleaned)) {
+        setStatus(tr("Could not create or access folder: %1").arg(cleaned));
+        return false;
+    }
     if (m_dirty && m_hasSelection)
         saveCurrentEntry();
 
@@ -166,9 +202,16 @@ void Backend::setDataRoot(const QString &path) {
     m_storage.ensureDefaultJournal();
     m_hasSelection = false;
     m_current = {};
+
+    const bool wasInitialSetup = m_needsDataRootSetup;
+    m_needsDataRootSetup = false;
+    if (wasInitialSetup)
+        emit dataRootSetupChanged();
+
     emit settingsChanged();
     reload();
     setStatus(tr("Storage folder set to %1").arg(m_storage.rootDir()));
+    return true;
 }
 
 void Backend::setActiveJournal(const QString &journal) {

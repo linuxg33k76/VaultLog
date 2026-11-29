@@ -684,6 +684,33 @@ private slots:
         QVERIFY(html.contains("<pre "));
     }
 
+    void firstLaunchPromptsAndPersistsPrimaryFolder()
+    {
+        QTemporaryDir baseDir;
+        QTemporaryDir themeDir;
+        Theme theme(themeDir.path());
+        const QString settingsApp = QUuid::createUuid().toString(QUuid::Id128);
+
+        Backend firstRun(&theme, nullptr, "MyJournalTests", settingsApp);
+        QVERIFY(firstRun.needsDataRootSetup());
+        QVERIFY(!firstRun.defaultSuggestedDataRoot().isEmpty());
+
+        const QString chosenRoot = baseDir.filePath("PrimaryJournals");
+        QSignalSpy setupSpy(&firstRun, &Backend::dataRootSetupChanged);
+        QVERIFY(firstRun.completeDataRootSetup(chosenRoot));
+        QVERIFY(!firstRun.needsDataRootSetup());
+        QCOMPARE(setupSpy.count(), 1);
+        QCOMPARE(firstRun.dataRoot(), QDir::cleanPath(chosenRoot));
+        QVERIFY(QDir(chosenRoot + "/Personal").exists());
+        QVERIFY(firstRun.journals().contains("Personal"));
+
+        // Subsequent launches remember the configured folder and do not prompt again
+        Backend secondRun(&theme, nullptr, "MyJournalTests", settingsApp);
+        QVERIFY(!secondRun.needsDataRootSetup());
+        QCOMPARE(secondRun.dataRoot(), QDir::cleanPath(chosenRoot));
+        QVERIFY(secondRun.journals().contains("Personal"));
+    }
+
 private:
     static void write(const QString &path, const QByteArray &contents)
     {
