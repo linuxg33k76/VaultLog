@@ -7,8 +7,8 @@ ApplicationWindow {
     id: win
     width: 1220
     height: 780
-    minimumWidth: 820
-    minimumHeight: 540
+    minimumWidth: 360
+    minimumHeight: 320
     visible: true
     title: "MyJournal"
     color: theme.background
@@ -210,9 +210,18 @@ ApplicationWindow {
         LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
         LayoutMirroring.childrenInherit: true
 
-        RowLayout {
+        ScrollView {
+            id: mainScroll
             anchors.fill: parent
-            spacing: 0
+            clip: true
+            ScrollBar.horizontal.policy: ScrollBar.AsNeeded
+            ScrollBar.vertical.policy: ScrollBar.AsNeeded
+
+            RowLayout {
+                id: workspaceRoot
+                width: Math.max(mainScroll.width, 1080)
+                height: Math.max(mainScroll.height, 520)
+                spacing: 0
 
             // =========================================================
             // PANE 1: LEFT SIDEBAR (Journals, Streaks, Filters, Tags)
@@ -1355,6 +1364,7 @@ ApplicationWindow {
                         }
                     }
                 }
+            }
             }
         }
 

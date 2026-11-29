@@ -8,7 +8,8 @@ Dialog {
     title: qsTr("Print / Export to PDF")
     modal: true
     anchors.centerIn: parent
-    width: Math.min(540, parent ? parent.width - 40 : 540)
+    width: Math.min(540, parent ? parent.width - 32 : 540)
+    height: Math.min(pdfCol.implicitHeight + 90, parent ? parent.height - 32 : 520)
 
     Material.theme: theme.isDark ? Material.Dark : Material.Light
     Material.accent: theme.accent
@@ -59,8 +60,14 @@ Dialog {
         radius: Math.max(theme.radius, 6)
     }
 
-    contentItem: ColumnLayout {
-        spacing: 12
+    contentItem: ScrollView {
+        clip: true
+        contentWidth: availableWidth
+
+        ColumnLayout {
+            id: pdfCol
+            width: parent.width
+            spacing: 12
 
         RowLayout {
             Layout.fillWidth: true
@@ -207,6 +214,7 @@ Dialog {
                         sId, eId, pageBreakSwitch.checked);
                 }
             }
+        }
         }
     }
 }

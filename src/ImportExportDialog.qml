@@ -8,7 +8,8 @@ Dialog {
     title: qsTr("Import & Export")
     modal: true
     anchors.centerIn: parent
-    width: Math.min(540, parent ? parent.width - 40 : 540)
+    width: Math.min(540, parent ? parent.width - 32 : 540)
+    height: Math.min(impExpCol.implicitHeight + 90, parent ? parent.height - 32 : 560)
 
     Material.theme: theme.isDark ? Material.Dark : Material.Light
     Material.accent: theme.accent
@@ -36,8 +37,14 @@ Dialog {
         radius: Math.max(theme.radius, 6)
     }
 
-    contentItem: ColumnLayout {
-        spacing: 14
+    contentItem: ScrollView {
+        clip: true
+        contentWidth: availableWidth
+
+        ColumnLayout {
+            id: impExpCol
+            width: parent.width
+            spacing: 14
 
         Label {
             text: qsTr("Import from Obsidian Vault")
@@ -150,6 +157,7 @@ Dialog {
                 text: qsTr("Close")
                 onClicked: dialog.close()
             }
+        }
         }
     }
 }

@@ -8,7 +8,8 @@ Dialog {
     title: editExisting ? qsTr("Customize Journal Icon") : qsTr("New Journal")
     modal: true
     anchors.centerIn: parent
-    width: Math.min(440, parent ? parent.width - 40 : 440)
+    width: Math.min(440, parent ? parent.width - 32 : 440)
+    height: Math.min(journalCol.implicitHeight + 90, parent ? parent.height - 32 : 480)
 
     Material.theme: theme.isDark ? Material.Dark : Material.Light
     Material.accent: theme.accent
@@ -50,8 +51,14 @@ Dialog {
         radius: Math.max(theme.radius, 6)
     }
 
-    contentItem: ColumnLayout {
-        spacing: 12
+    contentItem: ScrollView {
+        clip: true
+        contentWidth: availableWidth
+
+        ColumnLayout {
+            id: journalCol
+            width: parent.width
+            spacing: 12
 
         RowLayout {
             Layout.fillWidth: true
@@ -160,6 +167,7 @@ Dialog {
                     }
                 }
             }
+        }
         }
     }
 }

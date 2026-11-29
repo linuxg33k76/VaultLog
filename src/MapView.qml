@@ -114,6 +114,7 @@ Item {
         // Pan & Zoom interaction
         MouseArea {
             anchors.fill: parent
+            preventStealing: true
             property real lastX: 0
             property real lastY: 0
             onPressed: function(mouse) {

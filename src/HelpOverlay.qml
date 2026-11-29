@@ -14,8 +14,8 @@ Rectangle {
 
     Rectangle {
         anchors.centerIn: parent
-        width: Math.min(460, parent.width - 48)
-        height: contentCol.implicitHeight + 40
+        width: Math.min(460, parent.width - 32)
+        height: Math.min(contentCol.implicitHeight + 40, parent.height - 32)
         radius: Math.max(theme.radius, 8)
         color: theme.surface
         border.color: theme.border
@@ -23,11 +23,16 @@ Rectangle {
 
         TapHandler { }
 
-        ColumnLayout {
-            id: contentCol
+        ScrollView {
             anchors.fill: parent
             anchors.margins: 20
-            spacing: 12
+            clip: true
+            contentWidth: availableWidth
+
+            ColumnLayout {
+                id: contentCol
+                width: parent.width
+                spacing: 12
 
             RowLayout {
                 Layout.fillWidth: true
@@ -95,6 +100,7 @@ Rectangle {
                         }
                     }
                 }
+            }
             }
         }
     }

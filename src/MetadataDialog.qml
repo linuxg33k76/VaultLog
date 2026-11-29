@@ -8,7 +8,8 @@ Dialog {
     title: qsTr("Entry Details & Metadata")
     modal: true
     anchors.centerIn: parent
-    width: Math.min(520, parent ? parent.width - 40 : 520)
+    width: Math.min(520, parent ? parent.width - 32 : 520)
+    height: Math.min(metaCol.implicitHeight + 90, parent ? parent.height - 32 : 600)
 
     Material.theme: theme.isDark ? Material.Dark : Material.Light
     Material.accent: theme.accent
@@ -38,8 +39,14 @@ Dialog {
         radius: Math.max(theme.radius, 6)
     }
 
-    contentItem: ColumnLayout {
-        spacing: 12
+    contentItem: ScrollView {
+        clip: true
+        contentWidth: availableWidth
+
+        ColumnLayout {
+            id: metaCol
+            width: parent.width
+            spacing: 12
 
         RowLayout {
             Layout.fillWidth: true
@@ -251,6 +258,7 @@ Dialog {
                     dialog.close();
                 }
             }
+        }
         }
     }
 
