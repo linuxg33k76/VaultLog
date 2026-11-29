@@ -783,7 +783,7 @@ QString Storage::deriveTitle(const JournalEntry &entry) {
             return line.left(69).trimmed() + "...";
         return line;
     }
-    return entry.dateTime.isValid() ? entry.dateTime.toString("dddd, MMM d") : QStringLiteral("Untitled Entry");
+    return entry.dateTime.isValid() ? entry.dateTime.toString("dddd, MMM d, yyyy") : QStringLiteral("Untitled Entry");
 }
 
 bool Storage::writeAtomic(const QString &path, const QByteArray &data, QString *error) {

@@ -48,6 +48,10 @@ private slots:
         QCOMPARE(loaded.size(), 2);
         QCOMPARE(loaded.first().journal, QString("Travel"));
         QVERIFY(!loaded.first().moonPhase.isEmpty());
+
+        // Blank entry default title includes the year.
+        const JournalEntry blank = storage.createEntry("Travel", QDateTime(QDate(2026, 11, 29), QTime(9, 0)));
+        QCOMPARE(blank.title, QString("Sunday, Nov 29, 2026"));
     }
 
     void imageCompressionDownscalesAndStoresInAssets()
