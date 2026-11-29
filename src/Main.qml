@@ -97,7 +97,6 @@ ApplicationWindow {
     property string workspaceMode: "editor" // "editor", "map"
     property string viewMode: "split" // "edit", "split", "preview"
     property bool addingTag: false
-    property bool confirmDelete: false
     property string contextKind: ""
     property string contextTarget: ""
     readonly property bool isTypingInTextInput:
@@ -275,7 +274,6 @@ ApplicationWindow {
                 titleField.text = backend.selectedTitle;
             if (bodyEditor.text !== backend.selectedBody && !bodyEditor.activeFocus)
                 bodyEditor.text = backend.selectedBody;
-            win.confirmDelete = false;
         }
         function onInsertMarkdownSnippet(snippet) {
             var prevPos = bodyEditor.cursorPosition;
@@ -1100,27 +1098,20 @@ ApplicationWindow {
                             }
 
                             Rectangle {
-                                width: win.confirmDelete ? delTxt.implicitWidth + 12 : 28
+                                width: 28
                                 height: 28
                                 radius: Math.min(4, Math.max(theme.radius, 2))
-                                color: win.confirmDelete ? "#d85a4e" : theme.surfaceElevated
+                                color: deleteBtnHover.hovered ? "#d85a4e" : theme.surfaceElevated
                                 Text {
-                                    id: delTxt
                                     anchors.centerIn: parent
-                                    text: win.confirmDelete ? qsTr("Delete?") : "🗑"
-                                    color: win.confirmDelete ? "white" : theme.foreground
+                                    text: "🗑"
+                                    color: deleteBtnHover.hovered ? "white" : theme.foreground
                                     font.pixelSize: 12
                                 }
-                                TapHandler {
-                                    onTapped: {
-                                        if (!win.confirmDelete) {
-                                            win.confirmDelete = true;
-                                        } else {
-                                            backend.deleteCurrentEntry();
-                                            win.confirmDelete = false;
-                                        }
-                                    }
-                                }
+                                HoverHandler { id: deleteBtnHover }
+                                ToolTip.visible: deleteBtnHover.hovered
+                                ToolTip.text: qsTr("Delete Entry")
+                                TapHandler { onTapped: deleteConfirmDialog.openForCurrent() }
                             }
                         }
                     }
@@ -1595,7 +1586,7 @@ ApplicationWindow {
                     exportPdfDialog.open();
                 } else if (action === "e_delete") {
                     backend.selectEntry(win.contextTarget);
-                    backend.deleteCurrentEntry();
+                    deleteConfirmDialog.openForCurrent();
                 } else if (action === "p_copy") {
                     previewArea.copy();
                 } else if (action === "p_edit") {
@@ -1626,6 +1617,105 @@ ApplicationWindow {
         ExportPdfDialog { id: exportPdfDialog }
         ImportExportDialog { id: importExportDialog }
         HelpOverlay { id: helpOverlay }
+
+        Dialog {
+            id: deleteConfirmDialog
+            objectName: "deleteConfirmDialog"
+            title: qsTr("Delete Entry")
+            modal: true
+            anchors.centerIn: parent
+            width: Math.min(430, parent ? parent.width - 32 : 430)
+            height: Math.min(delCol.implicitHeight + delFooter.implicitHeight + 96, parent ? parent.height - 32 : 260)
+
+            Material.theme: theme.isDark ? Material.Dark : Material.Light
+            Material.accent: theme.accent
+            Material.roundedScale: theme.radius
+
+            function openForCurrent() {
+                if (backend.hasSelection) {
+                    open();
+                    cancelDelBtn.forceActiveFocus();
+                }
+            }
+
+            background: Rectangle {
+                color: theme.surface
+                border.color: theme.border
+                border.width: 1
+                radius: Math.max(theme.radius, 6)
+            }
+
+            contentItem: ColumnLayout {
+                id: delCol
+                spacing: 8
+
+                Label {
+                    Layout.fillWidth: true
+                    text: qsTr("Are you sure you want to delete \"%1\"?")
+                              .arg(backend.selectedTitle !== "" ? backend.selectedTitle : qsTr("Untitled Entry"))
+                    color: theme.foreground
+                    font.pixelSize: 13
+                    font.bold: true
+                    wrapMode: Text.Wrap
+                }
+
+                Label {
+                    Layout.fillWidth: true
+                    text: qsTr("This permanently removes the Markdown entry file from your journal folder and cannot be undone.")
+                    color: theme.muted
+                    font.pixelSize: 12
+                    wrapMode: Text.Wrap
+                }
+            }
+
+            footer: Item {
+                implicitHeight: delFooter.implicitHeight + 24
+
+                RowLayout {
+                    id: delFooter
+                    anchors.fill: parent
+                    anchors.leftMargin: 24
+                    anchors.rightMargin: 24
+                    anchors.topMargin: 6
+                    anchors.bottomMargin: 16
+                    spacing: 10
+
+                    Item { Layout.fillWidth: true }
+
+                    Button {
+                        id: cancelDelBtn
+                        text: qsTr("Cancel")
+                        onClicked: deleteConfirmDialog.close()
+                    }
+
+                    Rectangle {
+                        id: confirmDeleteBtn
+                        objectName: "confirmDeleteBtn"
+                        Layout.preferredWidth: confirmDelLbl.implicitWidth + 28
+                        Layout.preferredHeight: 36
+                        radius: Math.min(6, Math.max(theme.radius, 3))
+                        color: confirmDelHover.hovered ? "#c0483d" : "#d85a4e"
+
+                        Text {
+                            id: confirmDelLbl
+                            anchors.centerIn: parent
+                            text: qsTr("Delete")
+                            color: "white"
+                            font.pixelSize: 13
+                            font.bold: true
+                        }
+
+                        HoverHandler { id: confirmDelHover }
+                        TapHandler {
+                            onTapped: {
+                                backend.deleteCurrentEntry();
+                                deleteConfirmDialog.close();
+                            }
+                        }
+                    }
+                }
+            }
+        }
 
         Component.onCompleted: {
             if (backend.needsDataRootSetup)
