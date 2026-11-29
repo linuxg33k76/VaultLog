@@ -5,11 +5,11 @@ import QtQuick.Layouts
 
 Dialog {
     id: dialog
-    title: editExisting ? qsTr("Customize Journal Icon") : qsTr("New Journal")
+    title: editExisting ? qsTr("Edit Journal") : qsTr("New Journal")
     modal: true
     anchors.centerIn: parent
     width: Math.min(440, parent ? parent.width - 32 : 440)
-    height: Math.min(journalCol.implicitHeight + 90, parent ? parent.height - 32 : 480)
+    height: Math.min(journalCol.implicitHeight + 90, parent ? parent.height - 32 : 520)
 
     Material.theme: theme.isDark ? Material.Dark : Material.Light
     Material.accent: theme.accent
@@ -18,6 +18,7 @@ Dialog {
     property bool editExisting: false
     property string targetJournal: ""
     property string selectedIcon: "📓"
+    property string errorText: ""
 
     readonly property var emojiOptions: [
         "📓", "📔", "📕", "📗", "📘", "📙", "✍️", "🌿",
@@ -29,19 +30,47 @@ Dialog {
         editExisting = false;
         targetJournal = "";
         selectedIcon = "📓";
+        errorText = "";
         nameField.text = "";
         customEmojiField.text = "";
         open();
         nameField.forceActiveFocus();
     }
 
-    function openEditIcon(journalName) {
+    function openEdit(journalName) {
         editExisting = true;
         targetJournal = journalName;
         selectedIcon = backend.journalIcons[journalName] || "📓";
+        errorText = "";
         nameField.text = journalName;
         customEmojiField.text = "";
         open();
+        nameField.forceActiveFocus();
+        nameField.selectAll();
+    }
+
+    function openEditIcon(journalName) {
+        openEdit(journalName);
+    }
+
+    function submit() {
+        var trimmedName = nameField.text.trim();
+        if (trimmedName.length === 0) {
+            errorText = qsTr("Journal name cannot be empty.");
+            return;
+        }
+        errorText = "";
+        if (editExisting) {
+            if (backend.updateJournal(targetJournal, trimmedName, selectedIcon))
+                close();
+            else
+                errorText = backend.statusMessage;
+        } else {
+            if (backend.createJournal(trimmedName, selectedIcon))
+                close();
+            else
+                errorText = backend.statusMessage;
+        }
     }
 
     background: Rectangle {
@@ -62,6 +91,7 @@ Dialog {
 
         RowLayout {
             Layout.fillWidth: true
+            Layout.topMargin: 6
             spacing: 10
 
             Rectangle {
@@ -82,15 +112,28 @@ Dialog {
             TextField {
                 id: nameField
                 Layout.fillWidth: true
-                enabled: !dialog.editExisting
                 placeholderText: qsTr("Journal name (e.g. Travel, Gratitude)")
-                onAccepted: {
-                    if (!dialog.editExisting && text.trim().length > 0) {
-                        if (backend.createJournal(text, dialog.selectedIcon))
-                            dialog.close();
-                    }
-                }
+                onTextEdited: dialog.errorText = ""
+                onAccepted: dialog.submit()
             }
+        }
+
+        Label {
+            Layout.fillWidth: true
+            visible: dialog.editExisting
+            text: qsTr("Renaming also renames the journal folder and updates its entries.")
+            color: theme.muted
+            font.pixelSize: 11
+            wrapMode: Text.Wrap
+        }
+
+        Label {
+            Layout.fillWidth: true
+            visible: dialog.errorText !== ""
+            text: dialog.errorText
+            color: "#e06c75"
+            font.pixelSize: 11
+            wrapMode: Text.Wrap
         }
 
         Label {
@@ -155,17 +198,9 @@ Dialog {
             }
             Button {
                 highlighted: true
-                text: dialog.editExisting ? qsTr("Save Icon") : qsTr("Create Journal")
-                enabled: dialog.editExisting || nameField.text.trim().length > 0
-                onClicked: {
-                    if (dialog.editExisting) {
-                        if (backend.setJournalIcon(dialog.targetJournal, dialog.selectedIcon))
-                            dialog.close();
-                    } else {
-                        if (backend.createJournal(nameField.text, dialog.selectedIcon))
-                            dialog.close();
-                    }
-                }
+                text: dialog.editExisting ? qsTr("Save Changes") : qsTr("Create Journal")
+                enabled: nameField.text.trim().length > 0
+                onClicked: dialog.submit()
             }
         }
         }

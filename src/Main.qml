@@ -126,7 +126,7 @@ ApplicationWindow {
         compactContextMenu.items = [
             { action: "j_filter", text: qsTr("Open \"%1\"").arg(journalName) },
             { action: "j_new_entry", text: qsTr("+ New Entry in \"%1\"").arg(journalName) },
-            { action: "j_icon", text: qsTr("Change Icon...") },
+            { action: "j_icon", text: qsTr("Edit / Rename Journal...") },
             { action: "separator", text: "" },
             { action: "j_pdf", text: qsTr("Export Journal to PDF...") },
             { action: "j_dayone", text: qsTr("Export to DayOne (.zip)...") },

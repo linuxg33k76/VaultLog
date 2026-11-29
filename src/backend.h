@@ -205,6 +205,8 @@ public:
     Q_INVOKABLE bool deleteCurrentEntry();
 
     Q_INVOKABLE bool createJournal(const QString &name, const QString &icon = QString());
+    Q_INVOKABLE bool renameJournal(const QString &oldName, const QString &newName);
+    Q_INVOKABLE bool updateJournal(const QString &oldName, const QString &newName, const QString &icon = QString());
     Q_INVOKABLE bool setJournalIcon(const QString &journal, const QString &icon);
     Q_INVOKABLE void chooseDataRoot();
     Q_INVOKABLE void attachImageDialog();

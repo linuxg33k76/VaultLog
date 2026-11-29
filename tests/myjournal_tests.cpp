@@ -475,6 +475,48 @@ private slots:
         QCOMPARE(Storage(dataDir.path()).journalIcon("Personal"), QString("🌿"));
     }
 
+    void renamingJournalMovesFolderAndUpdatesEntries()
+    {
+        QTemporaryDir dataDir;
+        QTemporaryDir themeDir;
+        Theme theme(themeDir.path());
+        Backend backend(&theme, nullptr, "MyJournalTests", QUuid::createUuid().toString(QUuid::Id128));
+        backend.setAutoFetchWeather(false);
+        backend.setDataRoot(dataDir.path());
+
+        QVERIFY(backend.createJournal("Travel", "✈️"));
+        backend.setActiveJournal("Travel");
+        backend.newEntry();
+        backend.updateTitle("Mountain Pass");
+        backend.updateBody("Reached the summit.");
+        QVERIFY(backend.saveCurrentEntry());
+        const QString oldEntryPath = backend.selectedFilePath();
+        QVERIFY(oldEntryPath.contains("/Travel/"));
+
+        // Rename active journal + change icon in one action
+        QVERIFY(backend.updateJournal("Travel", "Adventures", "🏔️"));
+        QVERIFY(!QDir(dataDir.path() + "/Travel").exists());
+        QVERIFY(QDir(dataDir.path() + "/Adventures").exists());
+        QVERIFY(backend.journals().contains("Adventures"));
+        QVERIFY(!backend.journals().contains("Travel"));
+        QCOMPARE(backend.journalIcons().value("Adventures").toString(), QString("🏔️"));
+        QCOMPARE(backend.activeJournal(), QString("Adventures"));
+        QCOMPARE(backend.selectedJournal(), QString("Adventures"));
+        QVERIFY(backend.selectedFilePath().contains("/Adventures/"));
+        QVERIFY(QFileInfo::exists(backend.selectedFilePath()));
+
+        // Verify markdown frontmatter updated to the new journal name
+        QFile renamedFile(backend.selectedFilePath());
+        QVERIFY(renamedFile.open(QIODevice::ReadOnly));
+        const JournalEntry reparsed = Storage::parseMarkdown(QString::fromUtf8(renamedFile.readAll()));
+        QCOMPARE(reparsed.journal, QString("Adventures"));
+
+        // Collision with existing journal is rejected cleanly
+        QVERIFY(!backend.updateJournal("Adventures", "Personal", "🏔️"));
+        QVERIFY(QDir(dataDir.path() + "/Adventures").exists());
+        QVERIFY(QDir(dataDir.path() + "/Personal").exists());
+    }
+
     void favoriteLocationsSaveAndApply()
     {
         QTemporaryDir dataDir;

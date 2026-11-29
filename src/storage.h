@@ -17,6 +17,7 @@ public:
     QStringList listJournals() const;
     bool createJournal(const QString &name, QString *error = nullptr) const;
     bool createJournal(const QString &name, const QString &icon, QString *error = nullptr) const;
+    bool renameJournal(const QString &oldName, const QString &newName, QString *error = nullptr) const;
     QString journalIcon(const QString &journal) const;
     bool setJournalIcon(const QString &journal, const QString &icon, QString *error = nullptr) const;
     bool ensureDefaultJournal() const;

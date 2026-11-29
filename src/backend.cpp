@@ -635,6 +635,54 @@ bool Backend::createJournal(const QString &name, const QString &icon) {
     return true;
 }
 
+bool Backend::renameJournal(const QString &oldName, const QString &newName) {
+    return updateJournal(oldName, newName, {});
+}
+
+bool Backend::updateJournal(const QString &oldName, const QString &newName, const QString &icon) {
+    if (m_dirty && m_hasSelection)
+        saveCurrentEntry();
+
+    const QString cleanOld = Storage::sanitizeJournalName(oldName);
+    const QString cleanNew = Storage::sanitizeJournalName(newName);
+    const bool renamed = (cleanOld != cleanNew);
+
+    QString err;
+    if (renamed && !m_storage.renameJournal(cleanOld, cleanNew, &err)) {
+        setStatus(err);
+        return false;
+    }
+    if (!icon.trimmed().isEmpty() && !m_storage.setJournalIcon(cleanNew, icon.trimmed(), &err)) {
+        setStatus(err);
+        return false;
+    }
+
+    bool filterUpdated = false;
+    if (renamed) {
+        if (m_activeJournal == cleanOld) {
+            m_activeJournal = cleanNew;
+            m_settings.setValue("ui/activeJournal", m_activeJournal);
+            filterUpdated = true;
+        }
+        if (m_hasSelection && m_current.journal == cleanOld) {
+            m_current.journal = cleanNew;
+            const QString oldPrefix = cleanOld + "/";
+            if (m_current.id.startsWith(oldPrefix))
+                m_current.id = cleanNew + "/" + m_current.id.mid(oldPrefix.size());
+            m_current.filePath = QDir::cleanPath(m_storage.rootDir() + "/" + m_current.id);
+        }
+    }
+
+    reload();
+    if (filterUpdated)
+        emit filterChanged();
+    if (renamed)
+        setStatus(tr("Renamed journal \"%1\" to \"%2\"").arg(cleanOld, cleanNew));
+    else
+        setStatus(tr("Updated journal \"%1\"").arg(cleanNew));
+    return true;
+}
+
 bool Backend::setJournalIcon(const QString &journal, const QString &icon) {
     QString err;
     if (!m_storage.setJournalIcon(journal, icon, &err)) {

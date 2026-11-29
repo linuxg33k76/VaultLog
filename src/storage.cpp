@@ -14,6 +14,7 @@
 #include <QSaveFile>
 #include <QSet>
 #include <QStandardPaths>
+#include <QUuid>
 #include <algorithm>
 #include <cmath>
 
@@ -114,6 +115,60 @@ bool Storage::createJournal(const QString &name, const QString &icon, QString *e
     }
     if (!icon.trimmed().isEmpty())
         setJournalIcon(clean, icon.trimmed());
+    return true;
+}
+
+bool Storage::renameJournal(const QString &oldName, const QString &newName, QString *error) const {
+    const QString cleanOld = sanitizeJournalName(oldName);
+    const QString cleanNew = sanitizeJournalName(newName);
+    if (cleanOld.isEmpty() || cleanNew.isEmpty()) {
+        if (error) *error = QObject::tr("Journal name cannot be empty.");
+        return false;
+    }
+
+    const QString oldPath = m_rootDir + "/" + cleanOld;
+    const QString newPath = m_rootDir + "/" + cleanNew;
+    if (!QDir(oldPath).exists()) {
+        if (error) *error = QObject::tr("Journal folder does not exist: %1").arg(cleanOld);
+        return false;
+    }
+
+    if (cleanOld == cleanNew)
+        return true;
+
+    QDir root(m_rootDir);
+    const QFileInfo oldFi(oldPath);
+    const QFileInfo newFi(newPath);
+    const bool sameTargetOnCaseInsensitiveFs =
+        newFi.exists() && oldFi.canonicalFilePath() == newFi.canonicalFilePath();
+
+    if (newFi.exists() && !sameTargetOnCaseInsensitiveFs) {
+        if (error) *error = QObject::tr("A journal named \"%1\" already exists.").arg(cleanNew);
+        return false;
+    }
+
+    if (sameTargetOnCaseInsensitiveFs) {
+        const QString tempName = QString(".rename_tmp_%1").arg(QUuid::createUuid().toString(QUuid::Id128));
+        if (!root.rename(cleanOld, tempName) || !root.rename(tempName, cleanNew)) {
+            if (error) *error = QObject::tr("Could not rename journal folder to \"%1\".").arg(cleanNew);
+            return false;
+        }
+    } else if (!root.rename(cleanOld, cleanNew)) {
+        if (error) *error = QObject::tr("Could not rename journal folder to \"%1\".").arg(cleanNew);
+        return false;
+    }
+
+    // Update frontmatter `journal:` field across all markdown entries inside the renamed folder.
+    QDirIterator it(newPath, {"*.md"}, QDir::Files, QDirIterator::Subdirectories);
+    while (it.hasNext()) {
+        const QString filePath = it.next();
+        if (filePath.contains("/Assets/") || QFileInfo(filePath).fileName().startsWith('.'))
+            continue;
+        JournalEntry entry = loadEntryFromFile(filePath, cleanNew);
+        entry.journal = cleanNew;
+        writeAtomic(filePath, serializeEntry(entry).toUtf8(), nullptr);
+    }
+
     return true;
 }
 
