@@ -12,6 +12,7 @@
 #include "importexport.h"
 #include "journalhighlighter.h"
 #include "maptileprovider.h"
+#include "markdownpreview.h"
 #include "moonphase.h"
 #include "pdfexporter.h"
 #include "spellchecker.h"
@@ -633,6 +634,54 @@ private slots:
 
         // Verify code fence and link URL were skipped (only 1 article-a-an issue, not 3).
         QCOMPARE(rules.count("article-a-an"), 1);
+    }
+
+    void markdownPreviewRendersInlineImagesAndSpacedHeadings()
+    {
+        QTemporaryDir entryDir;
+        QVERIFY(QDir(entryDir.path()).mkpath("Assets"));
+        QImage img(800, 400, QImage::Format_RGB32);
+        img.fill(QColor("#336699"));
+        QVERIFY(img.save(entryDir.filePath("Assets/ridge_view.png"), "PNG"));
+
+        const QString md =
+            "# Main Heading\n"
+            "First paragraph with **bold**, *italic*, <u>underlined</u>, ~~old~~, and `inline_code`.\n"
+            "Look at this inline image ![ridge](./Assets/ridge_view.png) right inside a sentence #hiking.\n"
+            "### Second Section\n"
+            "> A thoughtful quote\n"
+            "- [x] Packed gear\n"
+            "- [ ] Start early\n"
+            "```\nint x = 1;\n```\n";
+
+        const QString html = MarkdownPreview::toHtml(md, entryDir.path(), 320);
+
+        // Headings render with spacing separation before subsequent heading sections
+        QVERIFY(html.contains("<h1 "));
+        QVERIFY(html.contains("Main Heading</h1>"));
+        QVERIFY(html.contains("<h3 "));
+        QVERIFY(html.contains("Second Section</h3>"));
+        const int idxSecondHeading = html.indexOf("<h3 ");
+        QVERIFY(idxSecondHeading > 0);
+        QVERIFY(html.left(idxSecondHeading).contains("&nbsp;</p>"));
+
+        // Inline image resolved cleanly and scaled proportionally to maxImageWidth=320 (800x400 -> 320x160)
+        QVERIFY(html.contains("<img src=\"file://"));
+        QVERIFY(html.contains("ridge_view.png\""));
+        QVERIFY(html.contains("width=\"320\" height=\"160\""));
+
+        // Inline code underscored text was not turned into <i>
+        QVERIFY(html.contains("inline_code"));
+        QVERIFY(!html.contains("<i>code</i>"));
+
+        // Quotes, checklists, underline, strike, hashtag, and code fence all rendered cleanly
+        QVERIFY(html.contains("A thoughtful quote"));
+        QVERIFY(html.contains("&#9745;"));
+        QVERIFY(html.contains("&#9744;"));
+        QVERIFY(html.contains("<u>underlined</u>"));
+        QVERIFY(html.contains("line-through"));
+        QVERIFY(html.contains("#hiking"));
+        QVERIFY(html.contains("<pre "));
     }
 
 private:

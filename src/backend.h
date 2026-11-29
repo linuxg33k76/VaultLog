@@ -51,6 +51,7 @@ class Backend : public QObject {
     Q_PROPERTY(QString selectedTitle READ selectedTitle NOTIFY selectionChanged)
     Q_PROPERTY(QString selectedBody READ selectedBody NOTIFY selectionChanged)
     Q_PROPERTY(QString selectedPreviewMarkdown READ selectedPreviewMarkdown NOTIFY selectionChanged)
+    Q_PROPERTY(QString selectedPreviewHtml READ selectedPreviewHtml NOTIFY selectionChanged)
     Q_PROPERTY(QString selectedDateIso READ selectedDateIso NOTIFY selectionChanged)
     Q_PROPERTY(QString selectedDateInput READ selectedDateInput NOTIFY selectionChanged)
     Q_PROPERTY(QString selectedTimeInput READ selectedTimeInput NOTIFY selectionChanged)
@@ -142,6 +143,8 @@ public:
     QString selectedBody() const { return m_current.body; }
     QString selectedPreviewMarkdown() const;
     Q_INVOKABLE QString previewMarkdownForWidth(int maxImageWidth) const;
+    QString selectedPreviewHtml() const;
+    Q_INVOKABLE QString previewHtmlForWidth(int maxImageWidth) const;
     QString selectedDateIso() const { return m_current.dateTime.toString(Qt::ISODate); }
     QString selectedDateInput() const { return m_current.dateTime.toString("yyyy-MM-dd"); }
     QString selectedTimeInput() const { return m_current.dateTime.toString("HH:mm"); }

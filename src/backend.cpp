@@ -1,5 +1,6 @@
 #include "backend.h"
 #include "importexport.h"
+#include "markdownpreview.h"
 #include "moonphase.h"
 #include "pdfexporter.h"
 
@@ -1320,6 +1321,7 @@ QString Backend::previewMarkdownForWidth(int maxImageWidth) const {
             const QString abs = QDir::cleanPath(entryDir.filePath(m.captured(2)));
             const QString url = QUrl::fromLocalFile(abs).toString().toHtmlEscaped();
             QImageReader reader(abs);
+            reader.setAutoTransform(true);
             const QSize sz = reader.size();
             if (sz.isValid() && sz.width() > maxImageWidth) {
                 const int scaledH = qMax(1, (sz.height() * maxImageWidth) / sz.width());
@@ -1349,6 +1351,27 @@ QString Backend::previewMarkdownForWidth(int maxImageWidth) const {
     }
     out += md.mid(offset);
     return out;
+}
+
+QString Backend::selectedPreviewHtml() const {
+    return previewHtmlForWidth(0);
+}
+
+QString Backend::previewHtmlForWidth(int maxImageWidth) const {
+    if (!m_hasSelection)
+        return {};
+    MarkdownPreviewTheme themeColors;
+    if (m_theme) {
+        themeColors.foreground = QColor(m_theme->foreground());
+        themeColors.muted = QColor(m_theme->muted());
+        themeColors.accent = QColor(m_theme->accent());
+        themeColors.surfaceElevated = QColor(m_theme->surfaceElevated());
+        themeColors.border = QColor(m_theme->border());
+    }
+    const QString entryDirPath = m_current.filePath.isEmpty()
+                                     ? QString()
+                                     : QFileInfo(m_current.filePath).dir().absolutePath();
+    return MarkdownPreview::toHtml(m_current.body, entryDirPath, maxImageWidth, themeColors);
 }
 
 QVariantList Backend::selectedAssets() const {

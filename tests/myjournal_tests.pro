@@ -14,6 +14,7 @@ HEADERS += \
     ../src/journalhighlighter.h \
     ../src/journaltypes.h \
     ../src/maptileprovider.h \
+    ../src/markdownpreview.h \
     ../src/moonphase.h \
     ../src/notifier.h \
     ../src/pdfexporter.h \
@@ -31,6 +32,7 @@ SOURCES += \
     ../src/importexport.cpp \
     ../src/journalhighlighter.cpp \
     ../src/maptileprovider.cpp \
+    ../src/markdownpreview.cpp \
     ../src/moonphase.cpp \
     ../src/notifier.cpp \
     ../src/pdfexporter.cpp \

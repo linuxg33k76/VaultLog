@@ -1397,10 +1397,12 @@ ApplicationWindow {
                                         width: previewScroll.width
                                         height: Math.max(previewScroll.height, contentHeight + topPadding + bottomPadding)
                                         readOnly: true
-                                        textFormat: TextEdit.MarkdownText
+                                        textFormat: TextEdit.RichText
                                         text: {
-                                            var _body = backend.selectedPreviewMarkdown;
-                                            return backend.previewMarkdownForWidth(Math.max(200, Math.floor(previewScroll.width - 44)));
+                                            var _body = backend.selectedPreviewHtml;
+                                            var _fg = theme.foreground;
+                                            var _ac = theme.accent;
+                                            return backend.previewHtmlForWidth(Math.max(200, Math.floor(previewScroll.width - 44)));
                                         }
                                         wrapMode: TextEdit.Wrap
                                         color: theme.foreground
