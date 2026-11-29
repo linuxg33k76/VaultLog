@@ -69,6 +69,18 @@ Item {
     Connections {
         target: backend
         function onLibraryChanged() {
+            if (selectedPin) {
+                var found = false;
+                for (var i = 0; i < backend.mapEntries.length; ++i) {
+                    if (backend.mapEntries[i].id === selectedPin.id) {
+                        selectedPin = backend.mapEntries[i];
+                        found = true;
+                        break;
+                    }
+                }
+                if (!found)
+                    selectedPin = null;
+            }
             if (!selectedPin && backend.mapEntries.length > 0)
                 fitAllPins();
         }

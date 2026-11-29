@@ -171,10 +171,13 @@ void Backend::setDataRoot(const QString &path) {
 void Backend::setActiveJournal(const QString &journal) {
     if (journal == m_activeJournal)
         return;
+    if (m_dirty && m_hasSelection)
+        saveCurrentEntry();
     m_activeJournal = journal;
     m_settings.setValue("ui/activeJournal", m_activeJournal);
     emit filterChanged();
-    rebuildFilteredEntries();
+    recomputeStreaks();
+    rebuildFilteredEntries(true);
 }
 
 void Backend::setSearchQuery(const QString &query) {
@@ -182,24 +185,60 @@ void Backend::setSearchQuery(const QString &query) {
         return;
     m_searchQuery = query;
     emit filterChanged();
-    rebuildFilteredEntries();
+    rebuildFilteredEntries(false);
 }
 
 void Backend::setTagFilter(const QString &tag) {
     const QString normalized = (m_tagFilter == tag) ? QString() : tag;
     if (normalized == m_tagFilter)
         return;
+    if (m_dirty && m_hasSelection)
+        saveCurrentEntry();
     m_tagFilter = normalized;
     emit filterChanged();
-    rebuildFilteredEntries();
+    rebuildFilteredEntries(true);
 }
 
 void Backend::setQuickFilter(const QString &filter) {
     if (filter == m_quickFilter)
         return;
+    if (m_dirty && m_hasSelection)
+        saveCurrentEntry();
     m_quickFilter = filter;
     emit filterChanged();
-    rebuildFilteredEntries();
+    rebuildFilteredEntries(true);
+}
+
+void Backend::clearAllFilters() {
+    const bool changed = !m_activeJournal.isEmpty() || !m_searchQuery.isEmpty()
+                         || !m_tagFilter.isEmpty() || m_quickFilter != QStringLiteral("all");
+    if (!changed)
+        return;
+    if (m_dirty && m_hasSelection)
+        saveCurrentEntry();
+    m_activeJournal.clear();
+    m_searchQuery.clear();
+    m_tagFilter.clear();
+    m_quickFilter = QStringLiteral("all");
+    m_settings.setValue("ui/activeJournal", m_activeJournal);
+    emit filterChanged();
+    recomputeStreaks();
+    rebuildFilteredEntries(true);
+}
+
+void Backend::recomputeStreaks() {
+    // Streaks follow the active journal when filtered, or all journals when viewing All.
+    QList<JournalEntry> streakScope;
+    if (m_activeJournal.isEmpty()) {
+        streakScope = m_allEntries;
+    } else {
+        for (const JournalEntry &e : m_allEntries) {
+            if (e.journal == m_activeJournal)
+                streakScope.append(e);
+        }
+    }
+    m_streaks = Storage::computeStreaks(streakScope);
+    m_notifier.setJournaledToday(m_streaks.journaledToday);
 }
 
 void Backend::reload() {
@@ -238,20 +277,9 @@ void Backend::reload() {
         m_allTags.append(item);
     }
 
-    // Streaks follow the active journal when filtered, or all journals when viewing All.
-    QList<JournalEntry> streakScope;
-    if (m_activeJournal.isEmpty()) {
-        streakScope = m_allEntries;
-    } else {
-        for (const JournalEntry &e : m_allEntries) {
-            if (e.journal == m_activeJournal)
-                streakScope.append(e);
-        }
-    }
-    m_streaks = Storage::computeStreaks(streakScope);
-    m_notifier.setJournaledToday(m_streaks.journaledToday);
+    recomputeStreaks();
 
-    rebuildFilteredEntries();
+    rebuildFilteredEntries(false);
 
     if (m_hasSelection) {
         const auto it = std::find_if(m_allEntries.cbegin(), m_allEntries.cend(),
@@ -271,7 +299,7 @@ void Backend::reload() {
     emit libraryChanged();
 }
 
-void Backend::rebuildFilteredEntries() {
+void Backend::rebuildFilteredEntries(bool syncSelectionToFilter) {
     m_filteredEntries.clear();
     m_mapEntries.clear();
     m_chronologicalEntries.clear();
@@ -296,21 +324,6 @@ void Backend::rebuildFilteredEntries() {
     for (const JournalEntry &e : m_allEntries) {
         if (!m_activeJournal.isEmpty() && e.journal != m_activeJournal)
             continue;
-
-        if (!std::isnan(e.latitude) && !std::isnan(e.longitude)) {
-            QVariantMap pin;
-            pin.insert("id", e.id);
-            pin.insert("title", e.title);
-            pin.insert("journal", e.journal);
-            pin.insert("dateText", e.dateTime.toString("yyyy-MM-dd HH:mm"));
-            pin.insert("location", e.location);
-            pin.insert("weather", WeatherLocation::convertWeatherDisplay(e.weather, e.temperatureC, m_temperatureUnit));
-            pin.insert("moonEmoji", e.moonEmoji);
-            pin.insert("latitude", e.latitude);
-            pin.insert("longitude", e.longitude);
-            pin.insert("thumbnailUrl", e.thumbnailPath.isEmpty() ? QString() : QUrl::fromLocalFile(e.thumbnailPath).toString());
-            m_mapEntries.append(pin);
-        }
 
         if (m_quickFilter == "today" && e.dateTime.date() != today)
             continue;
@@ -343,6 +356,21 @@ void Backend::rebuildFilteredEntries() {
                 continue;
         }
 
+        if (!std::isnan(e.latitude) && !std::isnan(e.longitude)) {
+            QVariantMap pin;
+            pin.insert("id", e.id);
+            pin.insert("title", e.title);
+            pin.insert("journal", e.journal);
+            pin.insert("dateText", e.dateTime.toString("yyyy-MM-dd HH:mm"));
+            pin.insert("location", e.location);
+            pin.insert("weather", WeatherLocation::convertWeatherDisplay(e.weather, e.temperatureC, m_temperatureUnit));
+            pin.insert("moonEmoji", e.moonEmoji);
+            pin.insert("latitude", e.latitude);
+            pin.insert("longitude", e.longitude);
+            pin.insert("thumbnailUrl", e.thumbnailPath.isEmpty() ? QString() : QUrl::fromLocalFile(e.thumbnailPath).toString());
+            m_mapEntries.append(pin);
+        }
+
         QVariantMap map;
         map.insert("id", e.id);
         map.insert("journal", e.journal);
@@ -369,6 +397,31 @@ void Backend::rebuildFilteredEntries() {
         map.insert("excerpt", excerpt);
 
         m_filteredEntries.append(map);
+    }
+
+    if (syncSelectionToFilter) {
+        bool currentStillVisible = false;
+        if (m_hasSelection) {
+            for (const QVariant &v : m_filteredEntries) {
+                if (v.toMap().value("id").toString() == m_current.id) {
+                    currentStillVisible = true;
+                    break;
+                }
+            }
+        }
+        if (!currentStillVisible) {
+            if (!m_filteredEntries.isEmpty()) {
+                selectEntry(m_filteredEntries.first().toMap().value("id").toString());
+            } else if (m_hasSelection) {
+                m_hasSelection = false;
+                m_current = {};
+                m_spellIssues.clear();
+                m_grammarIssues.clear();
+                m_proofreadIssues.clear();
+                emit selectionChanged();
+                emit diagnosticsChanged();
+            }
+        }
     }
 
     emit libraryChanged();
@@ -931,7 +984,7 @@ bool Backend::importObsidianPath(const QString &vaultDir, const QString &targetJ
     return res.ok;
 }
 
-void Backend::importDayOneDialog(const QString &targetJournal) {
+void Backend::pickDayOneImportFile() {
     if (!m_filePicker) {
         setStatus(tr("File picker is unavailable."));
         return;
@@ -939,7 +992,35 @@ void Backend::importDayOneDialog(const QString &targetJournal) {
     m_filePicker->openFile(
         tr("Select DayOne Export (.zip or Journal.json)"),
         {"application/zip", "application/json"},
-        [this, targetJournal](const QString &path, const QString &err) {
+        [this](const QString &path, const QString &err) {
+            if (!err.isEmpty()) {
+                m_importExportMessage = err;
+                emit importExportMessageChanged();
+                setStatus(err);
+                return;
+            }
+            if (path.isEmpty())
+                return;
+            const QFileInfo fi(path);
+            QString suggested = fi.completeBaseName();
+            if (suggested.compare(QStringLiteral("Journal"), Qt::CaseInsensitive) == 0
+                || suggested.compare(QStringLiteral("entries"), Qt::CaseInsensitive) == 0
+                || suggested.isEmpty()) {
+                suggested = QStringLiteral("DayOne");
+            }
+            emit dayOneImportFileSelected(path, Storage::sanitizeJournalName(suggested));
+        });
+}
+
+void Backend::importDayOneDialog(const QString &targetJournal, const QString &journalIcon) {
+    if (!m_filePicker) {
+        setStatus(tr("File picker is unavailable."));
+        return;
+    }
+    m_filePicker->openFile(
+        tr("Select DayOne Export (.zip or Journal.json)"),
+        {"application/zip", "application/json"},
+        [this, targetJournal, journalIcon](const QString &path, const QString &err) {
             if (!err.isEmpty()) {
                 m_importExportMessage = err;
                 emit importExportMessageChanged();
@@ -947,17 +1028,23 @@ void Backend::importDayOneDialog(const QString &targetJournal) {
                 return;
             }
             if (!path.isEmpty())
-                importDayOnePath(path, targetJournal);
+                importDayOnePath(path, targetJournal, journalIcon);
         });
 }
 
-bool Backend::importDayOnePath(const QString &sourcePath, const QString &targetJournal) {
-    const ImportExportResult res = ImportExport::importDayOne(m_storage, sourcePath, targetJournal);
+bool Backend::importDayOnePath(const QString &sourcePath, const QString &targetJournal,
+                               const QString &journalIcon) {
+    const QString cleanedTarget = Storage::sanitizeJournalName(
+        targetJournal.trimmed().isEmpty() ? QStringLiteral("DayOne") : targetJournal.trimmed());
+    const ImportExportResult res = ImportExport::importDayOne(m_storage, sourcePath, cleanedTarget);
     m_importExportMessage = res.ok ? res.summary : res.error;
     emit importExportMessageChanged();
     setStatus(m_importExportMessage);
-    if (res.ok)
+    if (res.ok) {
+        if (!journalIcon.trimmed().isEmpty())
+            m_storage.setJournalIcon(cleanedTarget, journalIcon.trimmed());
         reload();
+    }
     return res.ok;
 }
 

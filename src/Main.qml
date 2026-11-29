@@ -460,10 +460,16 @@ ApplicationWindow {
                                     { id: "media", label: qsTr("With Media") }
                                 ]
                                 delegate: Rectangle {
+                                    required property var modelData
                                     Layout.fillWidth: true
+                                    Layout.preferredHeight: 28
                                     height: 28
                                     radius: Math.min(6, Math.max(theme.radius, 3))
-                                    color: (win.workspaceMode === "editor" && backend.quickFilter === modelData.id) ? theme.surfaceElevated : "transparent"
+                                    color: (win.workspaceMode === "editor" && backend.quickFilter === modelData.id)
+                                           ? theme.surfaceElevated
+                                           : (viewHover.hovered ? theme.surface : "transparent")
+
+                                    HoverHandler { id: viewHover }
 
                                     RowLayout {
                                         anchors.fill: parent
@@ -488,9 +494,14 @@ ApplicationWindow {
 
                             Rectangle {
                                 Layout.fillWidth: true
+                                Layout.preferredHeight: 28
                                 height: 28
                                 radius: Math.min(6, Math.max(theme.radius, 3))
-                                color: win.workspaceMode === "map" ? theme.surfaceElevated : "transparent"
+                                color: win.workspaceMode === "map"
+                                       ? theme.surfaceElevated
+                                       : (mapViewHover.hovered ? theme.surface : "transparent")
+
+                                HoverHandler { id: mapViewHover }
 
                                 RowLayout {
                                     anchors.fill: parent
@@ -536,9 +547,14 @@ ApplicationWindow {
 
                             Rectangle {
                                 Layout.fillWidth: true
+                                Layout.preferredHeight: 28
                                 height: 28
                                 radius: Math.min(6, Math.max(theme.radius, 3))
-                                color: backend.activeJournal === "" ? theme.surfaceElevated : "transparent"
+                                color: backend.activeJournal === ""
+                                       ? theme.surfaceElevated
+                                       : (allJournalsHover.hovered ? theme.surface : "transparent")
+
+                                HoverHandler { id: allJournalsHover }
 
                                 RowLayout {
                                     anchors.fill: parent
@@ -561,9 +577,12 @@ ApplicationWindow {
                                     id: journalRow
                                     required property string modelData
                                     Layout.fillWidth: true
+                                    Layout.preferredHeight: 28
                                     height: 28
                                     radius: Math.min(6, Math.max(theme.radius, 3))
-                                    color: backend.activeJournal === modelData ? theme.surfaceElevated : "transparent"
+                                    color: backend.activeJournal === modelData
+                                           ? theme.surfaceElevated
+                                           : (journalHover.hovered ? theme.surface : "transparent")
 
                                     HoverHandler { id: journalHover }
 
@@ -628,10 +647,16 @@ ApplicationWindow {
                             Repeater {
                                 model: backend.allTags
                                 delegate: Rectangle {
+                                    required property var modelData
                                     Layout.fillWidth: true
+                                    Layout.preferredHeight: 25
                                     height: 25
                                     radius: Math.min(5, Math.max(theme.radius, 2))
-                                    color: backend.tagFilter === modelData.name ? theme.surfaceElevated : "transparent"
+                                    color: backend.tagFilter === modelData.name
+                                           ? theme.surfaceElevated
+                                           : (tagHover.hovered ? theme.surface : "transparent")
+
+                                    HoverHandler { id: tagHover }
 
                                     RowLayout {
                                         anchors.fill: parent
@@ -764,6 +789,13 @@ ApplicationWindow {
                                 color: theme.muted
                                 font.pixelSize: 11
                                 elide: Text.ElideRight
+                            }
+                            Text {
+                                text: qsTr("clear")
+                                color: theme.accent
+                                font.pixelSize: 11
+                                font.bold: true
+                                TapHandler { onTapped: backend.clearAllFilters() }
                             }
                         }
                     }

@@ -251,6 +251,51 @@ private slots:
         backend.setTagFilter("milestone");
         QCOMPARE(backend.entries().size(), 1);
         QCOMPARE(backend.entries().first().toMap().value("title").toString(), QString("Sprint Review"));
+
+        // Verify filter methods are Q_INVOKABLE for QML callers (sidebar + search bar)
+        QVERIFY(QMetaObject::invokeMethod(&backend, "clearAllFilters"));
+        QCOMPARE(backend.entries().size(), 2);
+        QCOMPARE(backend.tagFilter(), QString());
+        QCOMPARE(backend.activeJournal(), QString());
+        QCOMPARE(backend.quickFilter(), QString("all"));
+
+        // Create an older entry and a media+location entry to test Today, On This Day, With Media, Map sync, and Streaks
+        const QDate todayDate = QDate::currentDate();
+        Storage directStorage(dataDir.path());
+        JournalEntry lastYear = directStorage.createEntry(
+            "Work", QDateTime(todayDate.addYears(-1), QTime(8, 30)),
+            "Annual review #milestone");
+        lastYear.latitude = 40.0;
+        lastYear.longitude = -105.0;
+        QImage pic(200, 150, QImage::Format_RGB32);
+        pic.fill(QColor("#225588"));
+        const QString picPath = dataDir.filePath("media-test.png");
+        QVERIFY(pic.save(picPath, "PNG"));
+        const QString rel = directStorage.attachCompressedImage(lastYear, picPath);
+        lastYear.body += QString("\n![Media](%1)\n").arg(rel);
+        QVERIFY(directStorage.saveEntry(lastYear));
+        backend.reload();
+
+        QCOMPARE(backend.entries().size(), 3);
+        QCOMPARE(backend.mapEntries().size(), 1);
+
+        QVERIFY(QMetaObject::invokeMethod(&backend, "setQuickFilter", Q_ARG(QString, QString("today"))));
+        QCOMPARE(backend.entries().size(), 2);
+        QCOMPARE(backend.mapEntries().size(), 0); // lastYear entry is filtered out of map view too
+
+        QVERIFY(QMetaObject::invokeMethod(&backend, "setQuickFilter", Q_ARG(QString, QString("onthisday"))));
+        QCOMPARE(backend.entries().size(), 3);
+        QCOMPARE(backend.mapEntries().size(), 1);
+
+        QVERIFY(QMetaObject::invokeMethod(&backend, "setQuickFilter", Q_ARG(QString, QString("media"))));
+        QCOMPARE(backend.entries().size(), 1);
+        QCOMPARE(backend.mapEntries().size(), 1);
+
+        QVERIFY(QMetaObject::invokeMethod(&backend, "setQuickFilter", Q_ARG(QString, QString("all"))));
+        QVERIFY(QMetaObject::invokeMethod(&backend, "setActiveJournal", Q_ARG(QString, QString("Personal"))));
+        QCOMPARE(backend.entries().size(), 1);
+        QCOMPARE(backend.totalEntries(), 1);
+        QCOMPARE(backend.mapEntries().size(), 0);
     }
 
     void pdfExportSupportsFullAndRangeModes()
@@ -370,6 +415,17 @@ private slots:
         QVERIFY(roundTripped.first().tags.contains("mountains"));
         QCOMPARE(roundTripped.first().assets.size(), 1);
         QVERIFY(!roundTripped.first().thumbnailPath.isEmpty());
+
+        // Backend DayOne import preserves custom journal name & icon
+        QTemporaryDir backendDstDir;
+        QTemporaryDir backendThemeDir;
+        Theme theme(backendThemeDir.path());
+        Backend backend(&theme, nullptr, "MyJournalTests", QUuid::createUuid().toString(QUuid::Id128));
+        backend.setDataRoot(backendDstDir.path());
+        QVERIFY(backend.importDayOnePath(zipPath, "Alpine Archive", "🏔️"));
+        QVERIFY(backend.journals().contains("Alpine Archive"));
+        QCOMPARE(backend.journalIcons().value("Alpine Archive").toString(), QString("🏔️"));
+        QCOMPARE(backend.journalCounts().value("Alpine Archive").toInt(), 1);
     }
 
     void mapTileProviderGeneratesOfflineFallback()

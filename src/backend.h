@@ -101,20 +101,21 @@ public:
     ~Backend() override;
 
     QString dataRoot() const { return m_storage.rootDir(); }
-    void setDataRoot(const QString &path);
+    Q_INVOKABLE void setDataRoot(const QString &path);
 
     QStringList journals() const { return m_journals; }
     QString activeJournal() const { return m_activeJournal; }
-    void setActiveJournal(const QString &journal);
+    Q_INVOKABLE void setActiveJournal(const QString &journal);
 
     QString searchQuery() const { return m_searchQuery; }
-    void setSearchQuery(const QString &query);
+    Q_INVOKABLE void setSearchQuery(const QString &query);
 
     QString tagFilter() const { return m_tagFilter; }
-    void setTagFilter(const QString &tag);
+    Q_INVOKABLE void setTagFilter(const QString &tag);
 
     QString quickFilter() const { return m_quickFilter; }
-    void setQuickFilter(const QString &filter);
+    Q_INVOKABLE void setQuickFilter(const QString &filter);
+    Q_INVOKABLE void clearAllFilters();
 
     QVariantList entries() const { return m_filteredEntries; }
     QVariantList mapEntries() const { return m_mapEntries; }
@@ -182,7 +183,7 @@ public:
     bool downloadingDictionary() const { return m_spellChecker.downloading(); }
     QStringList availableDictionaries() const { return m_spellChecker.availableDictionaries(); }
     QString currentDictionary() const { return m_spellChecker.currentDictionary(); }
-    void setCurrentDictionary(const QString &name);
+    Q_INVOKABLE void setCurrentDictionary(const QString &name);
     QStringList personalDictionaryWords() const { return m_spellChecker.personalWords(); }
     int spellIssueCount() const { return m_spellIssues.size(); }
     int grammarIssueCount() const { return m_grammarIssues.size(); }
@@ -228,8 +229,10 @@ public:
     // Phase 2: Import, Export, PDF
     Q_INVOKABLE void importObsidianDialog(const QString &targetJournal);
     Q_INVOKABLE bool importObsidianPath(const QString &vaultDir, const QString &targetJournal);
-    Q_INVOKABLE void importDayOneDialog(const QString &targetJournal);
-    Q_INVOKABLE bool importDayOnePath(const QString &sourcePath, const QString &targetJournal);
+    Q_INVOKABLE void pickDayOneImportFile();
+    Q_INVOKABLE void importDayOneDialog(const QString &targetJournal, const QString &journalIcon = QString());
+    Q_INVOKABLE bool importDayOnePath(const QString &sourcePath, const QString &targetJournal,
+                                       const QString &journalIcon = QString());
     Q_INVOKABLE void exportDayOneDialog(const QString &journalFilter);
     Q_INVOKABLE bool exportDayOnePath(const QString &journalFilter, const QString &outputZipPath);
     Q_INVOKABLE void exportPdfDialog(const QString &journalFilter, const QString &scopeMode,
@@ -266,9 +269,11 @@ signals:
     void proofreadChanged();
     void diagnosticsChanged();
     void insertMarkdownSnippet(const QString &snippet);
+    void dayOneImportFileSelected(const QString &path, const QString &suggestedJournal);
 
 private:
-    void rebuildFilteredEntries();
+    void rebuildFilteredEntries(bool syncSelectionToFilter = false);
+    void recomputeStreaks();
     void setStatus(const QString &msg);
     void scheduleAutosave();
     void markDirty(bool dirty);

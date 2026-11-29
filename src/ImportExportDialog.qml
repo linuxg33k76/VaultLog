@@ -16,6 +16,30 @@ Dialog {
     Material.roundedScale: theme.radius
 
     property var exportJournalOptions: []
+    property string selectedDayOnePath: ""
+    property string dayOneSelectedIcon: "📓"
+    property bool dayOneNameEdited: false
+
+    readonly property var dayOneIconChoices: [
+        "📓", "📔", "📕", "📗", "📘", "📙", "✍️", "🌿",
+        "🏔️", "✈️", "💼", "❤️", "🌟", "🔥", "🌙", "☀️"
+    ]
+
+    function fileBaseLabel(p) {
+        if (!p || p === "")
+            return qsTr("No file selected");
+        var parts = p.split("/");
+        return parts[parts.length - 1] || p;
+    }
+
+    Connections {
+        target: backend
+        function onDayOneImportFileSelected(path, suggestedJournal) {
+            dialog.selectedDayOnePath = path;
+            if (!dialog.dayOneNameEdited && suggestedJournal !== "")
+                dayOneTargetField.text = suggestedJournal;
+        }
+    }
 
     onAboutToShow: {
         var list = [qsTr("All Journals")];
@@ -28,6 +52,10 @@ Dialog {
         } else {
             exportJournalBox.currentIndex = 0;
         }
+        selectedDayOnePath = "";
+        dayOneSelectedIcon = "📓";
+        dayOneNameEdited = false;
+        dayOneTargetField.text = "DayOne";
     }
 
     background: Rectangle {
@@ -61,6 +89,12 @@ Dialog {
             wrapMode: Text.Wrap
         }
 
+        Label {
+            text: qsTr("Imported journal name:")
+            color: theme.foreground
+            font.pixelSize: 11
+        }
+
         RowLayout {
             Layout.fillWidth: true
             spacing: 8
@@ -69,12 +103,13 @@ Dialog {
                 id: obsidianTargetField
                 Layout.fillWidth: true
                 text: "Obsidian"
-                placeholderText: qsTr("Target journal name")
+                placeholderText: qsTr("Enter new or existing journal name")
             }
             Button {
                 highlighted: true
                 text: qsTr("Choose Vault Folder...")
-                onClicked: backend.importObsidianDialog(obsidianTargetField.text)
+                enabled: obsidianTargetField.text.trim().length > 0
+                onClicked: backend.importObsidianDialog(obsidianTargetField.text.trim())
             }
         }
 
@@ -89,7 +124,7 @@ Dialog {
 
         Label {
             Layout.fillWidth: true
-            text: qsTr("Imports DayOne JSON (.zip export or Journal.json) with dates, weather, locations, tags, photos, and PDFs.")
+            text: qsTr("Imports DayOne JSON (.zip export or Journal.json) with dates, weather, locations, tags, photos, and PDFs into a new or existing journal.")
             color: theme.muted
             font.pixelSize: 11
             wrapMode: Text.Wrap
@@ -99,16 +134,145 @@ Dialog {
             Layout.fillWidth: true
             spacing: 8
 
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 36
+                radius: Math.min(6, Math.max(theme.radius, 3))
+                color: theme.surfaceElevated
+                border.color: theme.border
+                border.width: 1
+
+                Text {
+                    anchors.fill: parent
+                    anchors.leftMargin: 10
+                    anchors.rightMargin: 10
+                    verticalAlignment: Text.AlignVCenter
+                    text: dialog.selectedDayOnePath !== "" ? dialog.fileBaseLabel(dialog.selectedDayOnePath) : qsTr("No .zip or Journal.json selected")
+                    color: dialog.selectedDayOnePath !== "" ? theme.foreground : theme.muted
+                    font.pixelSize: 12
+                    elide: Text.ElideMiddle
+                }
+            }
+
+            Button {
+                text: qsTr("Choose .zip / JSON...")
+                onClicked: backend.pickDayOneImportFile()
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+
+            Label {
+                text: qsTr("Journal name:")
+                color: theme.foreground
+                font.pixelSize: 12
+            }
+
+            Rectangle {
+                id: dayOneIconBtn
+                Layout.preferredWidth: 38
+                Layout.preferredHeight: 38
+                radius: Math.min(6, Math.max(theme.radius, 3))
+                color: theme.surfaceElevated
+                border.color: dayOneIconPopup.visible ? theme.accent : theme.border
+                border.width: 1
+
+                Text {
+                    anchors.centerIn: parent
+                    text: dialog.dayOneSelectedIcon
+                    font.pixelSize: 17
+                }
+
+                ToolTip.visible: dayOneIconHover.hovered
+                ToolTip.text: qsTr("Choose journal icon")
+                HoverHandler { id: dayOneIconHover }
+                TapHandler { onTapped: dayOneIconPopup.open() }
+
+                Popup {
+                    id: dayOneIconPopup
+                    y: dayOneIconBtn.height + 4
+                    padding: 6
+                    background: Rectangle {
+                        color: theme.surfaceElevated
+                        border.color: theme.border
+                        border.width: 1
+                        radius: Math.max(theme.radius, 6)
+                    }
+                    contentItem: GridLayout {
+                        columns: 4
+                        rowSpacing: 4
+                        columnSpacing: 4
+                        Repeater {
+                            model: dialog.dayOneIconChoices
+                            delegate: Rectangle {
+                                required property string modelData
+                                Layout.preferredWidth: 30
+                                Layout.preferredHeight: 28
+                                radius: 4
+                                color: dialog.dayOneSelectedIcon === modelData ? theme.accent : "transparent"
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: modelData
+                                    font.pixelSize: 15
+                                }
+                                TapHandler {
+                                    onTapped: {
+                                        dialog.dayOneSelectedIcon = modelData;
+                                        dayOneIconPopup.close();
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             TextField {
                 id: dayOneTargetField
                 Layout.fillWidth: true
                 text: "DayOne"
-                placeholderText: qsTr("Target journal name")
+                placeholderText: qsTr("Name for imported journal")
+                onTextEdited: dialog.dayOneNameEdited = true
             }
+
+            Button {
+                id: existingJournalBtn
+                text: qsTr("Existing ▾")
+                enabled: backend.journals.length > 0
+                onClicked: existingJournalMenu.popup(existingJournalBtn, 0, existingJournalBtn.height + 4)
+
+                Menu {
+                    id: existingJournalMenu
+                    Material.theme: theme.isDark ? Material.Dark : Material.Light
+                    Material.accent: theme.accent
+                    Instantiator {
+                        model: backend.journals
+                        delegate: MenuItem {
+                            required property string modelData
+                            text: (backend.journalIcons[modelData] || "📓") + " " + modelData
+                            onTriggered: {
+                                dayOneTargetField.text = modelData;
+                                dialog.dayOneSelectedIcon = backend.journalIcons[modelData] || "📓";
+                                dialog.dayOneNameEdited = true;
+                            }
+                        }
+                        onObjectAdded: function(index, obj) { existingJournalMenu.insertItem(index, obj) }
+                        onObjectRemoved: function(index, obj) { existingJournalMenu.removeItem(obj) }
+                    }
+                }
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            Item { Layout.fillWidth: true }
             Button {
                 highlighted: true
-                text: qsTr("Choose DayOne .zip / JSON...")
-                onClicked: backend.importDayOneDialog(dayOneTargetField.text)
+                enabled: dialog.selectedDayOnePath !== "" && dayOneTargetField.text.trim().length > 0
+                text: qsTr("Import into \"%1\"").arg(dayOneTargetField.text.trim() || qsTr("DayOne"))
+                onClicked: backend.importDayOnePath(dialog.selectedDayOnePath, dayOneTargetField.text.trim(), dialog.dayOneSelectedIcon)
             }
         }
 
