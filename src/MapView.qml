@@ -210,7 +210,7 @@ Item {
             anchors.centerIn: parent
             width: Math.min(380, parent.width - 40)
             height: emptyCol.implicitHeight + 32
-            radius: Math.max(theme.radius, 8)
+            radius: Math.max(theme.radius, 12)
             color: Qt.rgba(0.08, 0.09, 0.13, 0.92)
             border.color: theme.border
             border.width: 1
@@ -244,8 +244,8 @@ Item {
             anchors.top: parent.top
             anchors.margins: 14
             width: topBarRow.implicitWidth + 20
-            height: 36
-            radius: Math.max(theme.radius, 6)
+            height: 34
+            radius: Math.max(theme.radius, 10)
             color: Qt.rgba(0.09, 0.10, 0.14, 0.92)
             border.color: theme.border
             border.width: 1
@@ -258,14 +258,14 @@ Item {
                 Text {
                     text: qsTr("🗺 %1 mapped entries").arg(backend.mapEntries.length)
                     color: theme.foreground
-                    font.pixelSize: 12
+                    font.pixelSize: 11
                     font.bold: true
                 }
 
                 Rectangle {
-                    width: fitTxt.implicitWidth + 16
-                    height: 24
-                    radius: Math.min(4, Math.max(theme.radius, 2))
+                    width: fitTxt.implicitWidth + 14
+                    height: 22
+                    radius: Math.max(theme.radius, 6)
                     color: theme.surfaceElevated
 
                     Text {
@@ -289,24 +289,24 @@ Item {
             spacing: 4
 
             Rectangle {
-                width: 34
-                height: 34
-                radius: Math.min(6, Math.max(theme.radius, 3))
+                width: 32
+                height: 32
+                radius: Math.max(theme.radius, 8)
                 color: Qt.rgba(0.09, 0.10, 0.14, 0.92)
                 border.color: theme.border
                 border.width: 1
-                Text { anchors.centerIn: parent; text: "+"; color: theme.foreground; font.pixelSize: 16; font.bold: true }
+                Text { anchors.centerIn: parent; text: "+"; color: theme.foreground; font.pixelSize: 15; font.bold: true }
                 TapHandler { onTapped: if (mapRoot.zoom < 16) mapRoot.zoom += 1 }
             }
 
             Rectangle {
-                width: 34
-                height: 34
-                radius: Math.min(6, Math.max(theme.radius, 3))
+                width: 32
+                height: 32
+                radius: Math.max(theme.radius, 8)
                 color: Qt.rgba(0.09, 0.10, 0.14, 0.92)
                 border.color: theme.border
                 border.width: 1
-                Text { anchors.centerIn: parent; text: "−"; color: theme.foreground; font.pixelSize: 16; font.bold: true }
+                Text { anchors.centerIn: parent; text: "−"; color: theme.foreground; font.pixelSize: 15; font.bold: true }
                 TapHandler { onTapped: if (mapRoot.zoom > 2) mapRoot.zoom -= 1 }
             }
         }
@@ -317,8 +317,8 @@ Item {
             anchors.bottom: parent.bottom
             anchors.margins: 14
             width: Math.min(420, parent.width - 28)
-            height: pinCol.implicitHeight + 24
-            radius: Math.max(theme.radius, 8)
+            height: pinCol.implicitHeight + 22
+            radius: Math.max(theme.radius, 12)
             color: theme.surface
             border.color: theme.accent
             border.width: 1
@@ -327,13 +327,13 @@ Item {
             RowLayout {
                 id: pinCol
                 anchors.fill: parent
-                anchors.margins: 12
+                anchors.margins: 11
                 spacing: 12
 
                 Rectangle {
-                    Layout.preferredWidth: 56
-                    Layout.preferredHeight: 56
-                    radius: Math.min(6, Math.max(theme.radius, 2))
+                    Layout.preferredWidth: 52
+                    Layout.preferredHeight: 52
+                    radius: Math.max(theme.radius, 8)
                     color: theme.surfaceElevated
                     clip: true
                     visible: !!(mapRoot.selectedPin && mapRoot.selectedPin.thumbnailUrl)
@@ -373,7 +373,7 @@ Item {
                     }
                 }
 
-                Button {
+                UiButton {
                     highlighted: true
                     text: qsTr("Open")
                     onClicked: {

@@ -8,8 +8,10 @@ Dialog {
     title: qsTr("Settings")
     modal: true
     anchors.centerIn: parent
-    width: Math.min(580, parent ? parent.width - 40 : 580)
-    height: Math.min(620, parent ? parent.height - 40 : 620)
+    width: Math.min(560, parent ? parent.width - 40 : 560)
+    height: Math.min(600, parent ? parent.height - 40 : 600)
+    padding: 16
+    header: UiDialogHeader { title: dialog.title }
 
     Material.theme: theme.isDark ? Material.Dark : Material.Light
     Material.accent: theme.accent
@@ -19,7 +21,7 @@ Dialog {
         color: theme.surface
         border.color: theme.border
         border.width: 1
-        radius: Math.max(theme.radius, 6)
+        radius: Math.max(theme.radius, 12)
     }
 
     contentItem: ScrollView {
@@ -28,20 +30,20 @@ Dialog {
 
         ColumnLayout {
             width: parent.width
-            spacing: 14
+            spacing: 12
 
             Label {
                 text: qsTr("Data Storage Location")
                 color: theme.foreground
                 font.bold: true
-                font.pixelSize: 13
+                font.pixelSize: 12
             }
 
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 8
 
-                TextField {
+                UiTextField {
                     id: rootField
                     Layout.fillWidth: true
                     text: backend.dataRoot
@@ -49,7 +51,7 @@ Dialog {
                     onEditingFinished: backend.dataRoot = text
                 }
 
-                Button {
+                UiButton {
                     text: qsTr("Browse...")
                     onClicked: backend.chooseDataRoot()
                 }
@@ -69,7 +71,7 @@ Dialog {
                 text: qsTr("Appearance & Theme")
                 color: theme.foreground
                 font.bold: true
-                font.pixelSize: 13
+                font.pixelSize: 12
             }
 
             RowLayout {
@@ -79,10 +81,10 @@ Dialog {
                 Label {
                     text: qsTr("Theme:")
                     color: theme.muted
-                    font.pixelSize: 12
+                    font.pixelSize: 11
                 }
 
-                ComboBox {
+                UiComboBox {
                     id: themeBox
                     Layout.fillWidth: true
                     model: [
@@ -110,7 +112,7 @@ Dialog {
                 text: qsTr("Image Compression & Weather")
                 color: theme.foreground
                 font.bold: true
-                font.pixelSize: 13
+                font.pixelSize: 12
             }
 
             RowLayout {
@@ -120,8 +122,8 @@ Dialog {
                 Label {
                     text: qsTr("Max image size (px): %1").arg(dimSlider.value)
                     color: theme.muted
-                    font.pixelSize: 12
-                    Layout.preferredWidth: 170
+                    font.pixelSize: 11
+                    Layout.preferredWidth: 160
                 }
                 Slider {
                     id: dimSlider
@@ -141,8 +143,8 @@ Dialog {
                 Label {
                     text: qsTr("JPEG quality: %1%").arg(qualSlider.value)
                     color: theme.muted
-                    font.pixelSize: 12
-                    Layout.preferredWidth: 170
+                    font.pixelSize: 11
+                    Layout.preferredWidth: 160
                 }
                 Slider {
                     id: qualSlider
@@ -157,16 +159,16 @@ Dialog {
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 12
+                spacing: 10
 
                 Label {
                     text: qsTr("Temperature unit:")
                     color: theme.muted
-                    font.pixelSize: 12
-                    Layout.preferredWidth: 170
+                    font.pixelSize: 11
+                    Layout.preferredWidth: 160
                 }
 
-                Button {
+                UiButton {
                     text: "°C (Celsius)"
                     highlighted: backend.temperatureUnit === "C"
                     flat: backend.temperatureUnit !== "C"
@@ -174,7 +176,7 @@ Dialog {
                     onClicked: backend.temperatureUnit = "C"
                 }
 
-                Button {
+                UiButton {
                     text: "°F (Fahrenheit)"
                     highlighted: backend.temperatureUnit === "F"
                     flat: backend.temperatureUnit !== "F"
@@ -183,7 +185,7 @@ Dialog {
                 }
             }
 
-            Switch {
+            UiSwitch {
                 text: qsTr("Auto-detect location & weather on new entries")
                 checked: backend.autoFetchWeather
                 onToggled: backend.autoFetchWeather = checked
@@ -195,20 +197,20 @@ Dialog {
                 text: qsTr("Spelling, Grammar & Personal Dictionary")
                 color: theme.foreground
                 font.bold: true
-                font.pixelSize: 13
+                font.pixelSize: 12
             }
 
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 16
 
-                Switch {
+                UiSwitch {
                     text: qsTr("Spell checking")
                     checked: backend.spellCheckEnabled
                     onToggled: backend.spellCheckEnabled = checked
                 }
 
-                Switch {
+                UiSwitch {
                     text: qsTr("Grammar checking")
                     checked: backend.grammarCheckEnabled
                     onToggled: backend.grammarCheckEnabled = checked
@@ -222,10 +224,10 @@ Dialog {
                 Label {
                     text: qsTr("Dictionary:")
                     color: theme.muted
-                    font.pixelSize: 12
+                    font.pixelSize: 11
                 }
 
-                ComboBox {
+                UiComboBox {
                     Layout.fillWidth: true
                     enabled: backend.availableDictionaries.length > 0
                     model: backend.availableDictionaries
@@ -233,14 +235,14 @@ Dialog {
                     onActivated: backend.setCurrentDictionary(currentText)
                 }
 
-                Button {
+                UiButton {
                     text: backend.downloadingDictionary ? qsTr("Downloading...") : qsTr("Download en_US")
                     visible: !backend.hasSpellDictionary
                     enabled: !backend.downloadingDictionary
                     onClicked: backend.downloadEnUsDictionary()
                 }
 
-                Button {
+                UiButton {
                     flat: true
                     text: qsTr("Reset Grammar")
                     onClicked: backend.resetIgnoredGrammarRules()
@@ -260,7 +262,7 @@ Dialog {
                 Layout.fillWidth: true
                 spacing: 8
 
-                TextField {
+                UiTextField {
                     id: newDictWordField
                     Layout.fillWidth: true
                     placeholderText: qsTr("Add word to personal dictionary (e.g. Omarchy)...")
@@ -270,7 +272,7 @@ Dialog {
                     }
                 }
 
-                Button {
+                UiButton {
                     text: qsTr("Add Word")
                     enabled: newDictWordField.text.trim().length > 0
                     onClicked: {
@@ -279,7 +281,7 @@ Dialog {
                     }
                 }
 
-                Button {
+                UiButton {
                     flat: true
                     text: qsTr("Clear")
                     enabled: backend.personalDictionaryWords.length > 0
@@ -298,7 +300,7 @@ Dialog {
                         required property string modelData
                         width: dictWordRow.implicitWidth + 14
                         height: 24
-                        radius: Math.min(4, Math.max(theme.radius, 2))
+                        radius: Math.max(theme.radius, 7)
                         color: theme.surfaceElevated
 
                         RowLayout {
@@ -327,21 +329,21 @@ Dialog {
                 text: qsTr("Daily Reminder Notifications")
                 color: theme.foreground
                 font.bold: true
-                font.pixelSize: 13
+                font.pixelSize: 12
             }
 
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 8
 
-                Switch {
+                UiSwitch {
                     text: qsTr("Remind daily at")
                     checked: backend.reminderEnabled
                     onToggled: backend.reminderEnabled = checked
                 }
 
-                TextField {
-                    Layout.preferredWidth: 90
+                UiTextField {
+                    Layout.preferredWidth: 84
                     text: backend.reminderTime
                     placeholderText: "20:00"
                     onEditingFinished: backend.reminderTime = text
@@ -349,7 +351,7 @@ Dialog {
 
                 Item { Layout.fillWidth: true }
 
-                Button {
+                UiButton {
                     text: qsTr("Test Notification")
                     onClicked: backend.sendTestNotification()
                 }
@@ -361,14 +363,14 @@ Dialog {
                 text: qsTr("Cloud Sync (rclone)")
                 color: theme.foreground
                 font.bold: true
-                font.pixelSize: 13
+                font.pixelSize: 12
             }
 
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 8
 
-                TextField {
+                UiTextField {
                     id: rcloneField
                     Layout.fillWidth: true
                     text: backend.rcloneRemote
@@ -376,7 +378,7 @@ Dialog {
                     onEditingFinished: backend.rcloneRemote = text
                 }
 
-                Button {
+                UiButton {
                     text: qsTr("Push")
                     enabled: backend.rclone.available && !backend.rclone.syncing && rcloneField.text.trim().length > 0
                     onClicked: {
@@ -385,7 +387,7 @@ Dialog {
                     }
                 }
 
-                Button {
+                UiButton {
                     text: qsTr("Pull")
                     enabled: backend.rclone.available && !backend.rclone.syncing && rcloneField.text.trim().length > 0
                     onClicked: {
@@ -408,7 +410,7 @@ Dialog {
             RowLayout {
                 Layout.fillWidth: true
                 Item { Layout.fillWidth: true }
-                Button {
+                UiButton {
                     highlighted: true
                     text: qsTr("Done")
                     onClicked: dialog.close()

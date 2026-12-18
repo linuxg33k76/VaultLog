@@ -9,8 +9,10 @@ Dialog {
     modal: true
     closePolicy: Popup.NoAutoClose
     anchors.centerIn: parent
-    width: Math.min(540, parent ? parent.width - 32 : 540)
-    height: Math.min(setupCol.implicitHeight + footerRow.implicitHeight + 140, parent ? parent.height - 32 : 520)
+    width: Math.min(520, parent ? parent.width - 32 : 520)
+    height: Math.min(setupCol.implicitHeight + footerRow.implicitHeight + 110, parent ? parent.height - 32 : 500)
+    padding: 16
+    header: UiDialogHeader { title: dialog.title }
 
     Material.theme: theme.isDark ? Material.Dark : Material.Light
     Material.accent: theme.accent
@@ -50,7 +52,7 @@ Dialog {
         color: theme.surface
         border.color: theme.border
         border.width: 1
-        radius: Math.max(theme.radius, 8)
+        radius: Math.max(theme.radius, 12)
     }
 
     contentItem: ScrollView {
@@ -60,14 +62,14 @@ Dialog {
         ColumnLayout {
             id: setupCol
             width: parent.width
-            spacing: 12
+            spacing: 10
 
             Label {
                 Layout.fillWidth: true
                 text: qsTr("Choose Your Primary Journal Folder")
                 color: theme.foreground
                 font.bold: true
-                font.pixelSize: 15
+                font.pixelSize: 14
                 wrapMode: Text.Wrap
             }
 
@@ -75,7 +77,7 @@ Dialog {
                 Layout.fillWidth: true
                 text: qsTr("All journals, Markdown entries, compressed photos/PDFs, and your personal dictionary are stored here. You can pick a local folder or a cloud-synced folder (Dropbox, Google Drive, iCloud, Syncthing) and change it anytime in Settings.")
                 color: theme.muted
-                font.pixelSize: 12
+                font.pixelSize: 11
                 wrapMode: Text.Wrap
             }
 
@@ -84,7 +86,7 @@ Dialog {
                 Layout.topMargin: 4
                 spacing: 8
 
-                TextField {
+                UiTextField {
                     id: folderField
                     Layout.fillWidth: true
                     placeholderText: qsTr("Primary journal folder path")
@@ -92,7 +94,7 @@ Dialog {
                     onAccepted: dialog.confirmPath(text)
                 }
 
-                Button {
+                UiButton {
                     text: qsTr("Browse...")
                     onClicked: backend.pickSetupDataRoot()
                 }
@@ -101,7 +103,7 @@ Dialog {
             Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredHeight: previewLbl.implicitHeight + 16
-                radius: Math.min(6, Math.max(theme.radius, 3))
+                radius: Math.max(theme.radius, 8)
                 color: theme.surfaceElevated
                 border.color: theme.border
                 border.width: 1
@@ -130,25 +132,25 @@ Dialog {
     }
 
     footer: Item {
-        implicitHeight: footerRow.implicitHeight + 24
+        implicitHeight: footerRow.implicitHeight + 22
 
         RowLayout {
             id: footerRow
             anchors.fill: parent
-            anchors.leftMargin: 24
-            anchors.rightMargin: 24
-            anchors.topMargin: 6
-            anchors.bottomMargin: 16
+            anchors.leftMargin: 20
+            anchors.rightMargin: 20
+            anchors.topMargin: 4
+            anchors.bottomMargin: 14
             spacing: 8
 
-            Button {
+            UiButton {
                 text: qsTr("Use Default Folder")
                 onClicked: dialog.confirmPath(backend.defaultSuggestedDataRoot)
             }
 
             Item { Layout.fillWidth: true }
 
-            Button {
+            UiButton {
                 highlighted: true
                 text: qsTr("Use Selected Folder")
                 enabled: folderField.text.trim().length > 0

@@ -15,7 +15,7 @@ ApplicationWindow {
 
     Material.theme: theme.isDark ? Material.Dark : Material.Light
     Material.accent: theme.accent
-    Material.roundedScale: theme.radius
+    Material.roundedScale: Math.max(theme.radius, 8)
 
     component JournalScrollBar: Item {
         id: sb
@@ -322,16 +322,16 @@ ApplicationWindow {
                         spacing: 8
 
                         Rectangle {
-                            width: 26
-                            height: 26
-                            radius: Math.min(6, Math.max(theme.radius, 3))
+                            width: 24
+                            height: 24
+                            radius: Math.max(theme.radius, 7)
                             color: theme.accent
                             Text {
                                 anchors.centerIn: parent
                                 text: "M"
                                 color: theme.accentForeground
                                 font.bold: true
-                                font.pixelSize: 14
+                                font.pixelSize: 13
                             }
                         }
 
@@ -339,22 +339,24 @@ ApplicationWindow {
                             Layout.fillWidth: true
                             text: "MyJournal"
                             color: theme.foreground
-                            font.pixelSize: 16
+                            font.pixelSize: 15
                             font.bold: true
                         }
                     }
 
                     Rectangle {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 36
-                        radius: Math.min(6, Math.max(theme.radius, 3))
-                        color: theme.accent
+                        Layout.preferredHeight: 32
+                        radius: Math.max(theme.radius, 8)
+                        color: newEntryHover.hovered ? Qt.lighter(theme.accent, 1.07) : theme.accent
+
+                        HoverHandler { id: newEntryHover }
 
                         Text {
                             anchors.centerIn: parent
                             text: qsTr("+ New Entry")
                             color: theme.accentForeground
-                            font.pixelSize: 13
+                            font.pixelSize: 12
                             font.bold: true
                         }
 
@@ -369,8 +371,8 @@ ApplicationWindow {
                     // Streak card
                     Rectangle {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: streakCol.implicitHeight + 18
-                        radius: Math.max(theme.radius, 6)
+                        Layout.preferredHeight: streakCol.implicitHeight + 16
+                        radius: Math.max(theme.radius, 10)
                         color: theme.surface
                         border.color: theme.border
                         border.width: 1
@@ -378,22 +380,22 @@ ApplicationWindow {
                         ColumnLayout {
                             id: streakCol
                             anchors.fill: parent
-                            anchors.margins: 10
-                            spacing: 6
+                            anchors.margins: 9
+                            spacing: 5
 
                             RowLayout {
                                 Layout.fillWidth: true
                                 Text {
                                     text: "🔥 " + qsTr("%n days", "", backend.currentStreak)
                                     color: theme.foreground
-                                    font.pixelSize: 15
+                                    font.pixelSize: 14
                                     font.bold: true
                                 }
                                 Item { Layout.fillWidth: true }
                                 Rectangle {
                                     width: todayLabel.implicitWidth + 10
                                     height: 18
-                                    radius: Math.min(4, Math.max(theme.radius, 2))
+                                    radius: Math.max(theme.radius, 6)
                                     color: backend.journaledToday ? theme.accent : theme.surfaceElevated
                                     Text {
                                         id: todayLabel
@@ -460,9 +462,9 @@ ApplicationWindow {
                                 delegate: Rectangle {
                                     required property var modelData
                                     Layout.fillWidth: true
-                                    Layout.preferredHeight: 28
-                                    height: 28
-                                    radius: Math.min(6, Math.max(theme.radius, 3))
+                                    Layout.preferredHeight: 26
+                                    height: 26
+                                    radius: Math.max(theme.radius, 7)
                                     color: (win.workspaceMode === "editor" && backend.quickFilter === modelData.id)
                                            ? theme.surfaceElevated
                                            : (viewHover.hovered ? theme.surface : "transparent")
@@ -477,7 +479,7 @@ ApplicationWindow {
                                             Layout.fillWidth: true
                                             text: modelData.label
                                             color: (win.workspaceMode === "editor" && backend.quickFilter === modelData.id) ? theme.accent : theme.foreground
-                                            font.pixelSize: 12
+                                            font.pixelSize: 11
                                             font.bold: win.workspaceMode === "editor" && backend.quickFilter === modelData.id
                                         }
                                     }
@@ -492,9 +494,9 @@ ApplicationWindow {
 
                             Rectangle {
                                 Layout.fillWidth: true
-                                Layout.preferredHeight: 28
-                                height: 28
-                                radius: Math.min(6, Math.max(theme.radius, 3))
+                                Layout.preferredHeight: 26
+                                height: 26
+                                radius: Math.max(theme.radius, 7)
                                 color: win.workspaceMode === "map"
                                        ? theme.surfaceElevated
                                        : (mapViewHover.hovered ? theme.surface : "transparent")
@@ -509,13 +511,13 @@ ApplicationWindow {
                                         Layout.fillWidth: true
                                         text: qsTr("🗺 Map View")
                                         color: win.workspaceMode === "map" ? theme.accent : theme.foreground
-                                        font.pixelSize: 12
+                                        font.pixelSize: 11
                                         font.bold: win.workspaceMode === "map"
                                     }
                                     Text {
                                         text: backend.mapEntries.length
                                         color: theme.muted
-                                        font.pixelSize: 11
+                                        font.pixelSize: 10
                                     }
                                 }
                                 TapHandler { onTapped: win.workspaceMode = "map" }
@@ -532,9 +534,12 @@ ApplicationWindow {
                                     font.pixelSize: 10
                                     font.bold: true
                                 }
-                                ToolButton {
+                                UiButton {
+                                    flat: true
                                     implicitWidth: 22
                                     implicitHeight: 22
+                                    leftPadding: 0
+                                    rightPadding: 0
                                     text: "+"
                                     font.bold: true
                                     ToolTip.visible: hovered
@@ -545,9 +550,9 @@ ApplicationWindow {
 
                             Rectangle {
                                 Layout.fillWidth: true
-                                Layout.preferredHeight: 28
-                                height: 28
-                                radius: Math.min(6, Math.max(theme.radius, 3))
+                                Layout.preferredHeight: 26
+                                height: 26
+                                radius: Math.max(theme.radius, 7)
                                 color: backend.activeJournal === ""
                                        ? theme.surfaceElevated
                                        : (allJournalsHover.hovered ? theme.surface : "transparent")
@@ -562,7 +567,7 @@ ApplicationWindow {
                                         Layout.fillWidth: true
                                         text: qsTr("All Journals")
                                         color: backend.activeJournal === "" ? theme.accent : theme.foreground
-                                        font.pixelSize: 12
+                                        font.pixelSize: 11
                                         font.bold: backend.activeJournal === ""
                                     }
                                 }
@@ -575,9 +580,9 @@ ApplicationWindow {
                                     id: journalRow
                                     required property string modelData
                                     Layout.fillWidth: true
-                                    Layout.preferredHeight: 28
-                                    height: 28
-                                    radius: Math.min(6, Math.max(theme.radius, 3))
+                                    Layout.preferredHeight: 26
+                                    height: 26
+                                    radius: Math.max(theme.radius, 7)
                                     color: backend.activeJournal === modelData
                                            ? theme.surfaceElevated
                                            : (journalHover.hovered ? theme.surface : "transparent")
@@ -594,20 +599,20 @@ ApplicationWindow {
                                             Layout.fillWidth: true
                                             text: (backend.journalIcons[journalRow.modelData] || "📓") + " " + journalRow.modelData
                                             color: backend.activeJournal === journalRow.modelData ? theme.accent : theme.foreground
-                                            font.pixelSize: 12
+                                            font.pixelSize: 11
                                             elide: Text.ElideRight
                                         }
                                         Text {
                                             text: "✎"
                                             color: theme.muted
-                                            font.pixelSize: 11
+                                            font.pixelSize: 10
                                             visible: journalHover.hovered
                                             TapHandler { onTapped: journalDialog.openEditIcon(journalRow.modelData) }
                                         }
                                         Text {
                                             text: backend.journalCounts[journalRow.modelData] || 0
                                             color: theme.muted
-                                            font.pixelSize: 11
+                                            font.pixelSize: 10
                                         }
                                     }
                                     TapHandler { onTapped: backend.setActiveJournal(journalRow.modelData) }
@@ -647,9 +652,9 @@ ApplicationWindow {
                                 delegate: Rectangle {
                                     required property var modelData
                                     Layout.fillWidth: true
-                                    Layout.preferredHeight: 25
-                                    height: 25
-                                    radius: Math.min(5, Math.max(theme.radius, 2))
+                                    Layout.preferredHeight: 23
+                                    height: 23
+                                    radius: Math.max(theme.radius, 7)
                                     color: backend.tagFilter === modelData.name
                                            ? theme.surfaceElevated
                                            : (tagHover.hovered ? theme.surface : "transparent")
@@ -664,13 +669,13 @@ ApplicationWindow {
                                             Layout.fillWidth: true
                                             text: "#" + modelData.name
                                             color: backend.tagFilter === modelData.name ? theme.accent : theme.foreground
-                                            font.pixelSize: 12
+                                            font.pixelSize: 11
                                             elide: Text.ElideRight
                                         }
                                         Text {
                                             text: modelData.count
                                             color: theme.muted
-                                            font.pixelSize: 11
+                                            font.pixelSize: 10
                                         }
                                     }
                                     TapHandler { onTapped: backend.setTagFilter(modelData.name) }
@@ -695,16 +700,18 @@ ApplicationWindow {
                         Layout.fillWidth: true
                         spacing: 4
 
-                        Button {
+                        UiButton {
                             Layout.fillWidth: true
+                            implicitHeight: 27
                             flat: true
                             text: qsTr("PDF")
                             font.pixelSize: 11
                             onClicked: exportPdfDialog.open()
                         }
 
-                        Button {
+                        UiButton {
                             Layout.fillWidth: true
+                            implicitHeight: 27
                             flat: true
                             text: qsTr("Import/Export")
                             font.pixelSize: 11
@@ -716,18 +723,23 @@ ApplicationWindow {
                         Layout.fillWidth: true
                         spacing: 4
 
-                        Button {
+                        UiButton {
                             Layout.fillWidth: true
+                            implicitHeight: 27
                             flat: true
                             text: qsTr("Settings")
-                            font.pixelSize: 12
+                            font.pixelSize: 11
                             onClicked: settingsDialog.open()
                         }
 
-                        Button {
+                        UiButton {
+                            implicitWidth: 30
+                            implicitHeight: 27
+                            leftPadding: 0
+                            rightPadding: 0
                             flat: true
                             text: "?"
-                            font.pixelSize: 12
+                            font.pixelSize: 11
                             onClicked: helpOverlay.visible = true
                         }
                     }
@@ -751,12 +763,12 @@ ApplicationWindow {
                     // Search bar
                     Item {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 56
+                        Layout.preferredHeight: 48
 
-                        TextField {
+                        UiTextField {
                             id: searchField
                             anchors.fill: parent
-                            anchors.margins: 10
+                            anchors.margins: 9
                             placeholderText: qsTr("Search entries, #tags, weather...")
                             text: backend.searchQuery
                             onTextChanged: backend.setSearchQuery(text)
@@ -897,7 +909,7 @@ ApplicationWindow {
                         color: theme.muted
                         font.pixelSize: 12
                     }
-                    Button {
+                    UiButton {
                         Layout.alignment: Qt.AlignHCenter
                         highlighted: true
                         text: qsTr("Create New Entry")
@@ -916,7 +928,7 @@ ApplicationWindow {
                     // Top Metadata Bar
                     Rectangle {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 50
+                        Layout.preferredHeight: 44
                         color: theme.surface
 
                         RowLayout {
@@ -927,9 +939,9 @@ ApplicationWindow {
 
                             // Date / Time chip
                             Rectangle {
-                                Layout.preferredHeight: 28
+                                Layout.preferredHeight: 26
                                 Layout.preferredWidth: dateChipText.implicitWidth + 14
-                                radius: Math.min(4, Math.max(theme.radius, 2))
+                                radius: Math.max(theme.radius, 7)
                                 color: theme.surfaceElevated
 
                                 Text {
@@ -944,9 +956,9 @@ ApplicationWindow {
 
                             // Moon Phase chip
                             Rectangle {
-                                Layout.preferredHeight: 28
+                                Layout.preferredHeight: 26
                                 Layout.preferredWidth: moonChipText.implicitWidth + 14
-                                radius: Math.min(4, Math.max(theme.radius, 2))
+                                radius: Math.max(theme.radius, 7)
                                 color: theme.surfaceElevated
 
                                 Text {
@@ -961,11 +973,11 @@ ApplicationWindow {
 
                             // Weather chip
                             Rectangle {
-                                Layout.preferredHeight: 28
+                                Layout.preferredHeight: 26
                                 Layout.preferredWidth: Math.min(118, weatherChipText.implicitWidth + 12)
                                 Layout.minimumWidth: 55
                                 Layout.maximumWidth: 118
-                                radius: Math.min(4, Math.max(theme.radius, 2))
+                                radius: Math.max(theme.radius, 7)
                                 color: theme.surfaceElevated
 
                                 Text {
@@ -996,8 +1008,8 @@ ApplicationWindow {
                                 Layout.preferredWidth: Math.min(130, locChipText.implicitWidth + 12)
                                 Layout.minimumWidth: 55
                                 Layout.maximumWidth: 130
-                                Layout.preferredHeight: 28
-                                radius: Math.min(4, Math.max(theme.radius, 2))
+                                Layout.preferredHeight: 26
+                                radius: Math.max(theme.radius, 7)
                                 color: theme.surfaceElevated
 
                                 Text {
@@ -1013,14 +1025,12 @@ ApplicationWindow {
                                 }
                                 TapHandler { onTapped: locationQuickMenu.popup(locChip, 0, locChip.height + 4) }
 
-                                Menu {
+                                UiMenu {
                                     id: locationQuickMenu
-                                    Material.theme: theme.isDark ? Material.Dark : Material.Light
-                                    Material.accent: theme.accent
 
                                     Instantiator {
                                         model: backend.favoriteLocations
-                                        delegate: MenuItem {
+                                        delegate: UiMenuItem {
                                             required property int index
                                             required property var modelData
                                             text: "★ " + modelData.label
@@ -1032,17 +1042,17 @@ ApplicationWindow {
 
                                     MenuSeparator { visible: backend.favoriteLocations.length > 0 }
 
-                                    MenuItem {
+                                    UiMenuItem {
                                         text: qsTr("📍 Detect Current Location")
                                         onTriggered: backend.detectLocationForEntry()
                                     }
-                                    MenuItem {
+                                    UiMenuItem {
                                         text: qsTr("★ Save Current as Favorite")
                                         enabled: backend.selectedLocation !== ""
                                         onTriggered: backend.addFavoriteLocation(
                                             backend.selectedLocation, backend.selectedLatitude, backend.selectedLongitude)
                                     }
-                                    MenuItem {
+                                    UiMenuItem {
                                         text: qsTr("✎ Edit / Search Location...")
                                         onTriggered: metadataDialog.open()
                                     }
@@ -1051,62 +1061,71 @@ ApplicationWindow {
 
                             Item { Layout.fillWidth: true }
 
-                            // View Mode Switcher
-                            Row {
-                                spacing: 3
-                                Repeater {
-                                    model: [
-                                        { id: "edit", label: qsTr("Edit") },
-                                        { id: "split", label: qsTr("Split") },
-                                        { id: "preview", label: qsTr("Preview") }
-                                    ]
-                                    delegate: Rectangle {
-                                        width: modeLbl.implicitWidth + 14
-                                        height: 28
-                                        radius: Math.min(4, Math.max(theme.radius, 2))
-                                        color: win.viewMode === modelData.id ? theme.accent : theme.surfaceElevated
+                            // View Mode Switcher (segmented pill)
+                            Rectangle {
+                                Layout.preferredWidth: modeRow.implicitWidth + 4
+                                Layout.preferredHeight: 26
+                                radius: Math.max(theme.radius, 8)
+                                color: theme.surfaceElevated
 
-                                        Text {
-                                            id: modeLbl
-                                            anchors.centerIn: parent
-                                            text: modelData.label
-                                            color: win.viewMode === modelData.id ? theme.accentForeground : theme.foreground
-                                            font.pixelSize: 11
-                                            font.bold: win.viewMode === modelData.id
+                                Row {
+                                    id: modeRow
+                                    anchors.centerIn: parent
+                                    spacing: 2
+                                    Repeater {
+                                        model: [
+                                            { id: "edit", label: qsTr("Edit") },
+                                            { id: "split", label: qsTr("Split") },
+                                            { id: "preview", label: qsTr("Preview") }
+                                        ]
+                                        delegate: Rectangle {
+                                            width: modeLbl.implicitWidth + 12
+                                            height: 22
+                                            radius: Math.max(theme.radius, 6)
+                                            color: win.viewMode === modelData.id ? theme.accent : "transparent"
+
+                                            Text {
+                                                id: modeLbl
+                                                anchors.centerIn: parent
+                                                text: modelData.label
+                                                color: win.viewMode === modelData.id ? theme.accentForeground : theme.foreground
+                                                font.pixelSize: 11
+                                                font.bold: win.viewMode === modelData.id
+                                            }
+                                            TapHandler { onTapped: win.viewMode = modelData.id }
                                         }
-                                        TapHandler { onTapped: win.viewMode = modelData.id }
                                     }
                                 }
                             }
 
                             Rectangle {
-                                width: 28
-                                height: 28
-                                radius: Math.min(4, Math.max(theme.radius, 2))
+                                width: 26
+                                height: 26
+                                radius: Math.max(theme.radius, 7)
                                 color: theme.surfaceElevated
-                                Text { anchors.centerIn: parent; text: "🖼"; font.pixelSize: 13 }
+                                Text { anchors.centerIn: parent; text: "🖼"; font.pixelSize: 12 }
                                 TapHandler { onTapped: backend.attachImageDialog() }
                             }
 
                             Rectangle {
-                                width: 28
-                                height: 28
-                                radius: Math.min(4, Math.max(theme.radius, 2))
+                                width: 26
+                                height: 26
+                                radius: Math.max(theme.radius, 7)
                                 color: theme.surfaceElevated
-                                Text { anchors.centerIn: parent; text: "📎"; font.pixelSize: 13 }
+                                Text { anchors.centerIn: parent; text: "📎"; font.pixelSize: 12 }
                                 TapHandler { onTapped: backend.attachPdfDialog() }
                             }
 
                             Rectangle {
-                                width: 28
-                                height: 28
-                                radius: Math.min(4, Math.max(theme.radius, 2))
+                                width: 26
+                                height: 26
+                                radius: Math.max(theme.radius, 7)
                                 color: deleteBtnHover.hovered ? "#d85a4e" : theme.surfaceElevated
                                 Text {
                                     anchors.centerIn: parent
                                     text: "🗑"
                                     color: deleteBtnHover.hovered ? "white" : theme.foreground
-                                    font.pixelSize: 12
+                                    font.pixelSize: 11
                                 }
                                 HoverHandler { id: deleteBtnHover }
                                 ToolTip.visible: deleteBtnHover.hovered
@@ -1161,8 +1180,8 @@ ApplicationWindow {
                                 model: backend.selectedTags
                                 delegate: Rectangle {
                                     width: tagRow.implicitWidth + 14
-                                    height: 24
-                                    radius: Math.min(4, Math.max(theme.radius, 2))
+                                    height: 22
+                                    radius: Math.max(theme.radius, 7)
                                     color: theme.surfaceElevated
 
                                     RowLayout {
@@ -1185,9 +1204,9 @@ ApplicationWindow {
                             }
 
                             Rectangle {
-                                width: 96
-                                height: 24
-                                radius: Math.min(4, Math.max(theme.radius, 2))
+                                width: 92
+                                height: 22
+                                radius: Math.max(theme.radius, 7)
                                 color: "transparent"
                                 border.color: theme.border
                                 border.width: 1
@@ -1231,8 +1250,8 @@ ApplicationWindow {
                                 model: backend.selectedAssets
                                 delegate: Rectangle {
                                     width: modelData.isPdf ? pdfRow.implicitWidth + 16 : 76
-                                    height: modelData.isPdf ? 28 : 56
-                                    radius: Math.min(6, Math.max(theme.radius, 3))
+                                    height: modelData.isPdf ? 26 : 56
+                                    radius: Math.max(theme.radius, 8)
                                     color: theme.surfaceElevated
                                     border.color: theme.border
                                     border.width: 1
@@ -1451,7 +1470,7 @@ ApplicationWindow {
                             Rectangle {
                                 width: proofText.implicitWidth + 12
                                 height: 20
-                                radius: Math.min(4, Math.max(theme.radius, 2))
+                                radius: Math.max(theme.radius, 6)
                                 color: theme.surfaceElevated
 
                                 Text {
@@ -1624,8 +1643,10 @@ ApplicationWindow {
             title: qsTr("Delete Entry")
             modal: true
             anchors.centerIn: parent
-            width: Math.min(430, parent ? parent.width - 32 : 430)
-            height: Math.min(delCol.implicitHeight + delFooter.implicitHeight + 96, parent ? parent.height - 32 : 260)
+            width: Math.min(410, parent ? parent.width - 32 : 410)
+            height: Math.min(delCol.implicitHeight + delFooter.implicitHeight + 76, parent ? parent.height - 32 : 240)
+            padding: 16
+            header: UiDialogHeader { title: deleteConfirmDialog.title }
 
             Material.theme: theme.isDark ? Material.Dark : Material.Light
             Material.accent: theme.accent
@@ -1642,19 +1663,19 @@ ApplicationWindow {
                 color: theme.surface
                 border.color: theme.border
                 border.width: 1
-                radius: Math.max(theme.radius, 6)
+                radius: Math.max(theme.radius, 12)
             }
 
             contentItem: ColumnLayout {
                 id: delCol
-                spacing: 8
+                spacing: 6
 
                 Label {
                     Layout.fillWidth: true
                     text: qsTr("Are you sure you want to delete \"%1\"?")
                               .arg(backend.selectedTitle !== "" ? backend.selectedTitle : qsTr("Untitled Entry"))
                     color: theme.foreground
-                    font.pixelSize: 13
+                    font.pixelSize: 12
                     font.bold: true
                     wrapMode: Text.Wrap
                 }
@@ -1663,26 +1684,26 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     text: qsTr("This permanently removes the Markdown entry file from your journal folder and cannot be undone.")
                     color: theme.muted
-                    font.pixelSize: 12
+                    font.pixelSize: 11
                     wrapMode: Text.Wrap
                 }
             }
 
             footer: Item {
-                implicitHeight: delFooter.implicitHeight + 24
+                implicitHeight: delFooter.implicitHeight + 20
 
                 RowLayout {
                     id: delFooter
                     anchors.fill: parent
-                    anchors.leftMargin: 24
-                    anchors.rightMargin: 24
-                    anchors.topMargin: 6
-                    anchors.bottomMargin: 16
-                    spacing: 10
+                    anchors.leftMargin: 20
+                    anchors.rightMargin: 20
+                    anchors.topMargin: 4
+                    anchors.bottomMargin: 14
+                    spacing: 8
 
                     Item { Layout.fillWidth: true }
 
-                    Button {
+                    UiButton {
                         id: cancelDelBtn
                         text: qsTr("Cancel")
                         onClicked: deleteConfirmDialog.close()
@@ -1691,9 +1712,9 @@ ApplicationWindow {
                     Rectangle {
                         id: confirmDeleteBtn
                         objectName: "confirmDeleteBtn"
-                        Layout.preferredWidth: confirmDelLbl.implicitWidth + 28
-                        Layout.preferredHeight: 36
-                        radius: Math.min(6, Math.max(theme.radius, 3))
+                        Layout.preferredWidth: confirmDelLbl.implicitWidth + 24
+                        Layout.preferredHeight: 30
+                        radius: Math.max(theme.radius, 8)
                         color: confirmDelHover.hovered ? "#c0483d" : "#d85a4e"
 
                         Text {
@@ -1701,7 +1722,7 @@ ApplicationWindow {
                             anchors.centerIn: parent
                             text: qsTr("Delete")
                             color: "white"
-                            font.pixelSize: 13
+                            font.pixelSize: 12
                             font.bold: true
                         }
 

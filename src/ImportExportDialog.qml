@@ -8,8 +8,10 @@ Dialog {
     title: qsTr("Import & Export")
     modal: true
     anchors.centerIn: parent
-    width: Math.min(540, parent ? parent.width - 32 : 540)
-    height: Math.min(impExpCol.implicitHeight + footerCol.implicitHeight + 100, parent ? parent.height - 32 : 700)
+    width: Math.min(520, parent ? parent.width - 32 : 520)
+    height: Math.min(impExpCol.implicitHeight + footerCol.implicitHeight + 90, parent ? parent.height - 32 : 680)
+    padding: 16
+    header: UiDialogHeader { title: dialog.title }
 
     Material.theme: theme.isDark ? Material.Dark : Material.Light
     Material.accent: theme.accent
@@ -62,7 +64,7 @@ Dialog {
         color: theme.surface
         border.color: theme.border
         border.width: 1
-        radius: Math.max(theme.radius, 6)
+        radius: Math.max(theme.radius, 12)
     }
 
     contentItem: ScrollView {
@@ -72,13 +74,13 @@ Dialog {
         ColumnLayout {
             id: impExpCol
             width: parent.width
-            spacing: 10
+            spacing: 9
 
         Label {
             text: qsTr("Import from Obsidian Vault")
             color: theme.foreground
             font.bold: true
-            font.pixelSize: 13
+            font.pixelSize: 12
         }
 
         Label {
@@ -99,14 +101,14 @@ Dialog {
             Layout.fillWidth: true
             spacing: 8
 
-            TextField {
+            UiTextField {
                 id: obsidianTargetField
                 Layout.fillWidth: true
                 text: "Obsidian"
                 enabled: !backend.importExportBusy
                 placeholderText: qsTr("Enter new or existing journal name")
             }
-            Button {
+            UiButton {
                 highlighted: true
                 text: qsTr("Choose Vault Folder...")
                 enabled: obsidianTargetField.text.trim().length > 0 && !backend.importExportBusy
@@ -120,7 +122,7 @@ Dialog {
             text: qsTr("Import from DayOne")
             color: theme.foreground
             font.bold: true
-            font.pixelSize: 13
+            font.pixelSize: 12
         }
 
         Label {
@@ -137,8 +139,8 @@ Dialog {
 
             Rectangle {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 36
-                radius: Math.min(6, Math.max(theme.radius, 3))
+                Layout.preferredHeight: 32
+                radius: Math.max(theme.radius, 8)
                 color: theme.surfaceElevated
                 border.color: theme.border
                 border.width: 1
@@ -150,12 +152,12 @@ Dialog {
                     verticalAlignment: Text.AlignVCenter
                     text: dialog.selectedDayOnePath !== "" ? dialog.fileBaseLabel(dialog.selectedDayOnePath) : qsTr("No .zip or Journal.json selected")
                     color: dialog.selectedDayOnePath !== "" ? theme.foreground : theme.muted
-                    font.pixelSize: 12
+                    font.pixelSize: 11
                     elide: Text.ElideMiddle
                 }
             }
 
-            Button {
+            UiButton {
                 text: qsTr("Choose .zip / JSON...")
                 enabled: !backend.importExportBusy
                 onClicked: backend.pickDayOneImportFile()
@@ -169,14 +171,14 @@ Dialog {
             Label {
                 text: qsTr("Journal name:")
                 color: theme.foreground
-                font.pixelSize: 12
+                font.pixelSize: 11
             }
 
             Rectangle {
                 id: dayOneIconBtn
-                Layout.preferredWidth: 38
-                Layout.preferredHeight: 38
-                radius: Math.min(6, Math.max(theme.radius, 3))
+                Layout.preferredWidth: 32
+                Layout.preferredHeight: 32
+                radius: Math.max(theme.radius, 8)
                 color: theme.surfaceElevated
                 border.color: dayOneIconPopup.visible ? theme.accent : theme.border
                 border.width: 1
@@ -184,7 +186,7 @@ Dialog {
                 Text {
                     anchors.centerIn: parent
                     text: dialog.dayOneSelectedIcon
-                    font.pixelSize: 17
+                    font.pixelSize: 15
                 }
 
                 ToolTip.visible: dayOneIconHover.hovered
@@ -200,7 +202,7 @@ Dialog {
                         color: theme.surfaceElevated
                         border.color: theme.border
                         border.width: 1
-                        radius: Math.max(theme.radius, 6)
+                        radius: Math.max(theme.radius, 10)
                     }
                     contentItem: GridLayout {
                         columns: 4
@@ -212,7 +214,7 @@ Dialog {
                                 required property string modelData
                                 Layout.preferredWidth: 30
                                 Layout.preferredHeight: 28
-                                radius: 4
+                                radius: Math.max(theme.radius, 6)
                                 color: dialog.dayOneSelectedIcon === modelData ? theme.accent : "transparent"
                                 Text {
                                     anchors.centerIn: parent
@@ -231,7 +233,7 @@ Dialog {
                 }
             }
 
-            TextField {
+            UiTextField {
                 id: dayOneTargetField
                 Layout.fillWidth: true
                 text: "DayOne"
@@ -240,19 +242,17 @@ Dialog {
                 onTextEdited: dialog.dayOneNameEdited = true
             }
 
-            Button {
+            UiButton {
                 id: existingJournalBtn
                 text: qsTr("Existing ▾")
                 enabled: backend.journals.length > 0 && !backend.importExportBusy
                 onClicked: existingJournalMenu.popup(existingJournalBtn, 0, existingJournalBtn.height + 4)
 
-                Menu {
+                UiMenu {
                     id: existingJournalMenu
-                    Material.theme: theme.isDark ? Material.Dark : Material.Light
-                    Material.accent: theme.accent
                     Instantiator {
                         model: backend.journals
-                        delegate: MenuItem {
+                        delegate: UiMenuItem {
                             required property string modelData
                             text: (backend.journalIcons[modelData] || "📓") + " " + modelData
                             onTriggered: {
@@ -271,7 +271,7 @@ Dialog {
         RowLayout {
             Layout.fillWidth: true
             Item { Layout.fillWidth: true }
-            Button {
+            UiButton {
                 highlighted: true
                 enabled: dialog.selectedDayOnePath !== "" && dayOneTargetField.text.trim().length > 0 && !backend.importExportBusy
                 text: backend.importExportBusy
@@ -287,20 +287,20 @@ Dialog {
             text: qsTr("Export to DayOne (.zip)")
             color: theme.foreground
             font.bold: true
-            font.pixelSize: 13
+            font.pixelSize: 12
         }
 
         RowLayout {
             Layout.fillWidth: true
             spacing: 8
 
-            ComboBox {
+            UiComboBox {
                 id: exportJournalBox
                 Layout.fillWidth: true
                 enabled: !backend.importExportBusy
                 model: dialog.exportJournalOptions
             }
-            Button {
+            UiButton {
                 highlighted: true
                 text: qsTr("Export DayOne .zip...")
                 enabled: backend.totalEntries > 0 && !backend.importExportBusy
@@ -328,7 +328,7 @@ Dialog {
             Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredHeight: workingCol.implicitHeight + 14
-                radius: Math.max(theme.radius, 6)
+                radius: Math.max(theme.radius, 10)
                 color: theme.surfaceElevated
                 border.color: theme.accent
                 border.width: 1
@@ -382,7 +382,7 @@ Dialog {
             RowLayout {
                 Layout.fillWidth: true
                 Item { Layout.fillWidth: true }
-                Button {
+                UiButton {
                     text: qsTr("Close")
                     onClicked: dialog.close()
                 }

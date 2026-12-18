@@ -8,8 +8,10 @@ Dialog {
     title: qsTr("Print / Export to PDF")
     modal: true
     anchors.centerIn: parent
-    width: Math.min(540, parent ? parent.width - 32 : 540)
-    height: Math.min(pdfCol.implicitHeight + 90, parent ? parent.height - 32 : 520)
+    width: Math.min(500, parent ? parent.width - 32 : 500)
+    height: Math.min(pdfCol.implicitHeight + 76, parent ? parent.height - 32 : 500)
+    padding: 16
+    header: UiDialogHeader { title: dialog.title }
 
     Material.theme: theme.isDark ? Material.Dark : Material.Light
     Material.accent: theme.accent
@@ -65,7 +67,7 @@ Dialog {
         color: theme.surface
         border.color: theme.border
         border.width: 1
-        radius: Math.max(theme.radius, 6)
+        radius: Math.max(theme.radius, 12)
     }
 
     contentItem: ScrollView {
@@ -75,7 +77,7 @@ Dialog {
         ColumnLayout {
             id: pdfCol
             width: parent.width
-            spacing: 12
+            spacing: 10
 
         RowLayout {
             Layout.fillWidth: true
@@ -84,11 +86,11 @@ Dialog {
             Label {
                 text: qsTr("Journal:")
                 color: theme.muted
-                font.pixelSize: 12
-                Layout.preferredWidth: 80
+                font.pixelSize: 11
+                Layout.preferredWidth: 74
             }
 
-            ComboBox {
+            UiComboBox {
                 id: journalBox
                 Layout.fillWidth: true
                 model: dialog.journalOptions
@@ -103,8 +105,8 @@ Dialog {
             Label {
                 text: qsTr("Range:")
                 color: theme.muted
-                font.pixelSize: 12
-                Layout.preferredWidth: 80
+                font.pixelSize: 11
+                Layout.preferredWidth: 74
             }
 
             Repeater {
@@ -113,7 +115,7 @@ Dialog {
                     { id: "date_range", label: qsTr("Date Range") },
                     { id: "file_range", label: qsTr("File Range") }
                 ]
-                delegate: Button {
+                delegate: UiButton {
                     text: modelData.label
                     highlighted: dialog.scopeMode === modelData.id
                     flat: dialog.scopeMode !== modelData.id
@@ -129,12 +131,12 @@ Dialog {
             spacing: 10
             visible: dialog.scopeMode === "date_range"
 
-            TextField {
+            UiTextField {
                 id: fromDateField
                 Layout.fillWidth: true
                 placeholderText: qsTr("From (YYYY-MM-DD)")
             }
-            TextField {
+            UiTextField {
                 id: toDateField
                 Layout.fillWidth: true
                 placeholderText: qsTr("To (YYYY-MM-DD)")
@@ -153,10 +155,10 @@ Dialog {
                 Label {
                     text: qsTr("Start File:")
                     color: theme.muted
-                    font.pixelSize: 12
-                    Layout.preferredWidth: 80
+                    font.pixelSize: 11
+                    Layout.preferredWidth: 74
                 }
-                ComboBox {
+                UiComboBox {
                     id: startFileBox
                     Layout.fillWidth: true
                     model: dialog.fileOptions
@@ -171,10 +173,10 @@ Dialog {
                 Label {
                     text: qsTr("End File:")
                     color: theme.muted
-                    font.pixelSize: 12
-                    Layout.preferredWidth: 80
+                    font.pixelSize: 11
+                    Layout.preferredWidth: 74
                 }
-                ComboBox {
+                UiComboBox {
                     id: endFileBox
                     Layout.fillWidth: true
                     model: dialog.fileOptions
@@ -184,7 +186,7 @@ Dialog {
             }
         }
 
-        Switch {
+        UiSwitch {
             id: pageBreakSwitch
             text: qsTr("Start each entry on a new page")
             checked: false
@@ -202,11 +204,11 @@ Dialog {
         RowLayout {
             Layout.fillWidth: true
             Item { Layout.fillWidth: true }
-            Button {
+            UiButton {
                 text: qsTr("Close")
                 onClicked: dialog.close()
             }
-            Button {
+            UiButton {
                 highlighted: true
                 text: qsTr("Export PDF...")
                 enabled: dialog.fileOptions.length > 0

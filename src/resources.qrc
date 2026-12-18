@@ -13,6 +13,13 @@
         <file alias="ExportPdfDialog.qml">ExportPdfDialog.qml</file>
         <file alias="ImportExportDialog.qml">ImportExportDialog.qml</file>
         <file alias="HelpOverlay.qml">HelpOverlay.qml</file>
+        <file alias="UiButton.qml">UiButton.qml</file>
+        <file alias="UiTextField.qml">UiTextField.qml</file>
+        <file alias="UiComboBox.qml">UiComboBox.qml</file>
+        <file alias="UiMenu.qml">UiMenu.qml</file>
+        <file alias="UiMenuItem.qml">UiMenuItem.qml</file>
+        <file alias="UiSwitch.qml">UiSwitch.qml</file>
+        <file alias="UiDialogHeader.qml">UiDialogHeader.qml</file>
         <file alias="i18n/en.json">i18n/en.json</file>
     </qresource>
 </RCC>

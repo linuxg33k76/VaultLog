@@ -14,9 +14,9 @@ Rectangle {
 
     Rectangle {
         anchors.centerIn: parent
-        width: Math.min(460, parent.width - 32)
-        height: Math.min(contentCol.implicitHeight + 40, parent.height - 32)
-        radius: Math.max(theme.radius, 8)
+        width: Math.min(440, parent.width - 32)
+        height: Math.min(contentCol.implicitHeight + 36, parent.height - 32)
+        radius: Math.max(theme.radius, 12)
         color: theme.surface
         border.color: theme.border
         border.width: 1
@@ -40,11 +40,15 @@ Rectangle {
                     Layout.fillWidth: true
                     text: qsTr("Keyboard Shortcuts")
                     color: theme.foreground
-                    font.pixelSize: 16
+                    font.pixelSize: 14
                     font.bold: true
                 }
-                Button {
+                UiButton {
                     flat: true
+                    implicitWidth: 28
+                    implicitHeight: 26
+                    leftPadding: 0
+                    rightPadding: 0
                     text: "✕"
                     onClicked: overlay.visible = false
                 }
@@ -76,9 +80,9 @@ Rectangle {
                         spacing: 12
 
                         Rectangle {
-                            Layout.preferredWidth: 110
-                            Layout.preferredHeight: 24
-                            radius: Math.min(4, Math.max(theme.radius, 2))
+                            Layout.preferredWidth: 102
+                            Layout.preferredHeight: 22
+                            radius: Math.max(theme.radius, 6)
                             color: theme.surfaceElevated
                             border.color: theme.border
                             border.width: 1
@@ -87,7 +91,7 @@ Rectangle {
                                 anchors.centerIn: parent
                                 text: modelData.key
                                 color: theme.accent
-                                font.pixelSize: 11
+                                font.pixelSize: 10
                                 font.bold: true
                             }
                         }
@@ -96,7 +100,7 @@ Rectangle {
                             Layout.fillWidth: true
                             text: modelData.desc
                             color: theme.foreground
-                            font.pixelSize: 12
+                            font.pixelSize: 11
                         }
                     }
                 }

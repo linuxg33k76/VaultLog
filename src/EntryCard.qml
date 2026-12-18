@@ -19,7 +19,7 @@ Item {
         anchors.rightMargin: 8
         anchors.topMargin: 3
         anchors.bottomMargin: 3
-        radius: Math.min(8, Math.max(theme.radius, 4))
+        radius: Math.max(theme.radius, 10)
         color: selected ? theme.surfaceElevated : (hoverHandler.hovered ? theme.surface : "transparent")
         border.width: selected ? 1 : 0
         border.color: selected ? theme.accent : "transparent"
@@ -35,7 +35,7 @@ Item {
                 Layout.preferredWidth: 44
                 Layout.preferredHeight: 50
                 Layout.alignment: Qt.AlignTop
-                radius: Math.min(6, Math.max(theme.radius, 2))
+                radius: Math.max(theme.radius, 8)
                 color: selected ? theme.accent : theme.surfaceElevated
 
                 ColumnLayout {
@@ -134,7 +134,7 @@ Item {
                 Layout.preferredWidth: 50
                 Layout.preferredHeight: 50
                 Layout.alignment: Qt.AlignVCenter
-                radius: Math.min(6, Math.max(theme.radius, 2))
+                radius: Math.max(theme.radius, 8)
                 color: theme.surfaceElevated
                 clip: true
                 visible: !!(root.entry.thumbnailUrl)

@@ -38,7 +38,7 @@ Popup {
         color: theme.surface
         border.color: theme.border
         border.width: 1
-        radius: Math.max(theme.radius, 6)
+        radius: Math.max(theme.radius, 10)
     }
 
     contentItem: ColumnLayout {
@@ -78,9 +78,9 @@ Popup {
             // Grammar quick-fix button
             Rectangle {
                 Layout.fillWidth: true
-                height: 26
+                height: 24
                 visible: !!(popup.issue && popup.issue.kind === "grammar" && popup.issue.replacement)
-                radius: Math.min(4, Math.max(theme.radius, 2))
+                radius: Math.max(theme.radius, 6)
                 color: gramHover.hovered ? theme.accent : theme.surfaceElevated
 
                 Text {
@@ -109,8 +109,8 @@ Popup {
                 delegate: Rectangle {
                     required property string modelData
                     Layout.fillWidth: true
-                    height: 25
-                    radius: Math.min(4, Math.max(theme.radius, 2))
+                    height: 24
+                    radius: Math.max(theme.radius, 6)
                     color: sugHover.hovered ? theme.accent : theme.surfaceElevated
 
                     Text {
@@ -120,7 +120,7 @@ Popup {
                         verticalAlignment: Text.AlignVCenter
                         text: modelData
                         color: sugHover.hovered ? theme.accentForeground : theme.foreground
-                        font.pixelSize: 12
+                        font.pixelSize: 11
                         font.bold: true
                         elide: Text.ElideRight
                     }
@@ -148,9 +148,9 @@ Popup {
 
                 Rectangle {
                     Layout.fillWidth: true
-                    height: 24
+                    height: 23
                     visible: !!(popup.issue && popup.issue.kind === "spell")
-                    radius: Math.min(4, Math.max(theme.radius, 2))
+                    radius: Math.max(theme.radius, 6)
                     color: dictHover.hovered ? theme.surfaceElevated : "transparent"
                     border.color: theme.border
                     border.width: 1
@@ -173,8 +173,8 @@ Popup {
 
                 Rectangle {
                     Layout.fillWidth: true
-                    height: 24
-                    radius: Math.min(4, Math.max(theme.radius, 2))
+                    height: 23
+                    radius: Math.max(theme.radius, 6)
                     color: ignHover.hovered ? theme.surfaceElevated : "transparent"
                     border.color: theme.border
                     border.width: 1
@@ -229,9 +229,9 @@ Popup {
                 ]
                 delegate: Rectangle {
                     required property var modelData
-                    Layout.preferredWidth: 29
-                    Layout.preferredHeight: 26
-                    radius: Math.min(4, Math.max(theme.radius, 2))
+                    Layout.preferredWidth: 28
+                    Layout.preferredHeight: 25
+                    radius: Math.max(theme.radius, 6)
                     color: iconHover.hovered ? theme.accent : theme.surfaceElevated
 
                     Text {
@@ -277,8 +277,8 @@ Popup {
                 delegate: Rectangle {
                     required property var modelData
                     Layout.fillWidth: true
-                    height: 25
-                    radius: Math.min(4, Math.max(theme.radius, 2))
+                    height: 23
+                    radius: Math.max(theme.radius, 6)
                     color: (modelData.active && clipHover.hovered) ? theme.surfaceElevated : "transparent"
                     opacity: modelData.active ? 1.0 : 0.4
 

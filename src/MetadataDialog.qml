@@ -8,8 +8,10 @@ Dialog {
     title: qsTr("Entry Details & Metadata")
     modal: true
     anchors.centerIn: parent
-    width: Math.min(520, parent ? parent.width - 32 : 520)
-    height: Math.min(metaCol.implicitHeight + 90, parent ? parent.height - 32 : 600)
+    width: Math.min(500, parent ? parent.width - 32 : 500)
+    height: Math.min(metaCol.implicitHeight + 76, parent ? parent.height - 32 : 580)
+    padding: 16
+    header: UiDialogHeader { title: dialog.title }
 
     Material.theme: theme.isDark ? Material.Dark : Material.Light
     Material.accent: theme.accent
@@ -36,7 +38,7 @@ Dialog {
         color: theme.surface
         border.color: theme.border
         border.width: 1
-        radius: Math.max(theme.radius, 6)
+        radius: Math.max(theme.radius, 12)
     }
 
     contentItem: ScrollView {
@@ -46,13 +48,13 @@ Dialog {
         ColumnLayout {
             id: metaCol
             width: parent.width
-            spacing: 12
+            spacing: 10
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: 10
+            spacing: 8
 
-            TextField {
+            UiTextField {
                 id: dateField
                 Layout.fillWidth: true
                 placeholderText: qsTr("Date (YYYY-MM-DD)")
@@ -60,9 +62,9 @@ Dialog {
                 onTextChanged: dialog.dateText = text
             }
 
-            TextField {
+            UiTextField {
                 id: timeField
-                Layout.preferredWidth: 130
+                Layout.preferredWidth: 110
                 placeholderText: qsTr("Time (HH:MM)")
                 text: dialog.timeText
                 onTextChanged: dialog.timeText = text
@@ -76,10 +78,10 @@ Dialog {
             Label {
                 text: qsTr("Journal:")
                 color: theme.muted
-                font.pixelSize: 12
+                font.pixelSize: 11
             }
 
-            ComboBox {
+            UiComboBox {
                 id: journalBox
                 Layout.fillWidth: true
                 model: backend.journals
@@ -94,7 +96,7 @@ Dialog {
             Layout.fillWidth: true
             spacing: 8
 
-            TextField {
+            UiTextField {
                 id: locationField
                 Layout.fillWidth: true
                 placeholderText: qsTr("Location name")
@@ -102,13 +104,13 @@ Dialog {
                 onTextChanged: dialog.locationText = text
             }
 
-            Button {
+            UiButton {
                 text: qsTr("Detect")
                 enabled: !backend.isBusy
                 onClicked: backend.detectLocationForEntry()
             }
 
-            Button {
+            UiButton {
                 text: qsTr("★ Favorite")
                 enabled: dialog.locationText.trim().length > 0
                 onClicked: backend.addFavoriteLocation(dialog.locationText, dialog.latVal, dialog.lonVal)
@@ -137,8 +139,8 @@ Dialog {
                         required property int index
                         required property var modelData
                         width: favRow.implicitWidth + 14
-                        height: 26
-                        radius: Math.min(4, Math.max(theme.radius, 2))
+                        height: 24
+                        radius: Math.max(theme.radius, 7)
                         color: theme.surfaceElevated
                         border.color: theme.border
                         border.width: 1
@@ -177,14 +179,14 @@ Dialog {
             Layout.fillWidth: true
             spacing: 8
 
-            TextField {
+            UiTextField {
                 id: locSearchField
                 Layout.fillWidth: true
                 placeholderText: qsTr("Search city or place (OpenStreetMap)...")
                 onAccepted: backend.searchLocations(text)
             }
 
-            Button {
+            UiButton {
                 text: qsTr("Search")
                 enabled: !backend.isBusy && locSearchField.text.trim().length > 0
                 onClicked: backend.searchLocations(locSearchField.text)
@@ -193,15 +195,15 @@ Dialog {
 
         ListView {
             Layout.fillWidth: true
-            Layout.preferredHeight: Math.min(130, count * 34)
+            Layout.preferredHeight: Math.min(120, count * 30)
             visible: count > 0
             clip: true
             model: backend.locationResults
             delegate: ItemDelegate {
                 width: ListView.view.width
-                height: 34
+                height: 30
                 text: modelData.label
-                font.pixelSize: 12
+                font.pixelSize: 11
                 onClicked: {
                     dialog.locationText = modelData.label;
                     dialog.latVal = modelData.latitude;
@@ -216,7 +218,7 @@ Dialog {
             Layout.fillWidth: true
             spacing: 8
 
-            TextField {
+            UiTextField {
                 id: weatherField
                 Layout.fillWidth: true
                 placeholderText: qsTr("Weather (e.g. Clear, 15°C)")
@@ -224,7 +226,7 @@ Dialog {
                 onTextChanged: dialog.weatherText = text
             }
 
-            Button {
+            UiButton {
                 text: qsTr("Fetch Weather")
                 enabled: !backend.isBusy
                 onClicked: backend.fetchWeatherForEntry()
@@ -238,17 +240,17 @@ Dialog {
                       .arg(backend.selectedMoonPhase)
                       .arg(backend.selectedMoonIllumination)
             color: theme.muted
-            font.pixelSize: 12
+            font.pixelSize: 11
         }
 
         RowLayout {
             Layout.fillWidth: true
             Item { Layout.fillWidth: true }
-            Button {
+            UiButton {
                 text: qsTr("Close")
                 onClicked: dialog.close()
             }
-            Button {
+            UiButton {
                 highlighted: true
                 text: qsTr("Apply")
                 onClicked: {

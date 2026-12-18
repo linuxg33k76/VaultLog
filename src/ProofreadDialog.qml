@@ -8,8 +8,10 @@ Dialog {
     title: qsTr("Spelling & Grammar Check")
     modal: true
     anchors.centerIn: parent
-    width: Math.min(580, parent ? parent.width - 40 : 580)
-    height: Math.min(540, parent ? parent.height - 40 : 540)
+    width: Math.min(540, parent ? parent.width - 40 : 540)
+    height: Math.min(510, parent ? parent.height - 40 : 510)
+    padding: 16
+    header: UiDialogHeader { title: dialog.title }
 
     Material.theme: theme.isDark ? Material.Dark : Material.Light
     Material.accent: theme.accent
@@ -21,7 +23,7 @@ Dialog {
         color: theme.surface
         border.color: theme.border
         border.width: 1
-        radius: Math.max(theme.radius, 6)
+        radius: Math.max(theme.radius, 12)
     }
 
     contentItem: ColumnLayout {
@@ -38,10 +40,10 @@ Dialog {
                           .arg(backend.grammarIssueCount)
                 color: theme.foreground
                 font.bold: true
-                font.pixelSize: 13
+                font.pixelSize: 12
             }
 
-            Button {
+            UiButton {
                 flat: true
                 text: qsTr("Dictionary Settings")
                 font.pixelSize: 11
@@ -55,7 +57,7 @@ Dialog {
         Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: dictWarnText.implicitHeight + 16
-            radius: Math.min(6, Math.max(theme.radius, 3))
+            radius: Math.max(theme.radius, 8)
             color: theme.surfaceElevated
             visible: backend.spellCheckEnabled && !backend.hasSpellDictionary
 
@@ -73,7 +75,7 @@ Dialog {
                     wrapMode: Text.Wrap
                 }
 
-                Button {
+                UiButton {
                     highlighted: true
                     text: backend.downloadingDictionary ? qsTr("Downloading...") : qsTr("Download en_US")
                     enabled: !backend.downloadingDictionary
@@ -91,10 +93,11 @@ Dialog {
             model: backend.proofreadIssues
 
             delegate: Rectangle {
+                id: issueCard
                 required property var modelData
                 width: ListView.view.width
                 height: itemCol.implicitHeight + 16
-                radius: Math.min(6, Math.max(theme.radius, 3))
+                radius: Math.max(theme.radius, 10)
                 color: theme.surfaceElevated
                 border.color: theme.border
                 border.width: 1
@@ -111,14 +114,14 @@ Dialog {
 
                         Rectangle {
                             width: kindLbl.implicitWidth + 10
-                            height: 20
-                            radius: Math.min(4, Math.max(theme.radius, 2))
-                            color: modelData.kind === "spell" ? "#d85a4e" : "#cca46d"
+                            height: 19
+                            radius: Math.max(theme.radius, 6)
+                            color: issueCard.modelData.kind === "spell" ? "#d85a4e" : "#cca46d"
 
                             Text {
                                 id: kindLbl
                                 anchors.centerIn: parent
-                                text: modelData.kind === "spell" ? qsTr("Spelling") : qsTr("Grammar")
+                                text: issueCard.modelData.kind === "spell" ? qsTr("Spelling") : qsTr("Grammar")
                                 color: "black"
                                 font.pixelSize: 10
                                 font.bold: true
@@ -127,18 +130,19 @@ Dialog {
 
                         Text {
                             Layout.fillWidth: true
-                            text: modelData.message
+                            text: issueCard.modelData.message
                             color: theme.foreground
                             font.pixelSize: 12
                             font.bold: true
                             elide: Text.ElideRight
                         }
 
-                        Button {
+                        UiButton {
                             flat: true
+                            implicitHeight: 24
                             text: qsTr("Locate")
                             font.pixelSize: 11
-                            onClicked: dialog.jumpToRange(modelData.start, modelData.length)
+                            onClicked: dialog.jumpToRange(issueCard.modelData.start, issueCard.modelData.length)
                         }
                     }
 
@@ -147,44 +151,44 @@ Dialog {
                         spacing: 6
 
                         Repeater {
-                            model: modelData.kind === "spell"
-                                   ? (modelData.suggestions || [])
-                                   : (modelData.replacement ? [modelData.replacement] : [])
-                            delegate: Button {
+                            model: issueCard.modelData.kind === "spell"
+                                   ? (issueCard.modelData.suggestions || [])
+                                   : (issueCard.modelData.replacement ? [issueCard.modelData.replacement] : [])
+                            delegate: UiButton {
                                 required property string modelData
-                                height: 26
+                                implicitHeight: 24
                                 highlighted: true
                                 text: modelData
                                 font.pixelSize: 11
                                 onClicked: backend.applyTextReplacement(
-                                    parent.parent.parent.modelData.start,
-                                    parent.parent.parent.modelData.length,
+                                    issueCard.modelData.start,
+                                    issueCard.modelData.length,
                                     modelData)
                             }
                         }
 
-                        Button {
-                            height: 26
-                            visible: modelData.kind === "spell"
+                        UiButton {
+                            implicitHeight: 24
+                            visible: issueCard.modelData.kind === "spell"
                             text: qsTr("Add to Dictionary")
                             font.pixelSize: 11
-                            onClicked: backend.addWordToPersonalDictionary(modelData.word)
+                            onClicked: backend.addWordToPersonalDictionary(issueCard.modelData.word)
                         }
 
-                        Button {
-                            height: 26
-                            visible: modelData.kind === "spell"
+                        UiButton {
+                            implicitHeight: 24
+                            visible: issueCard.modelData.kind === "spell"
                             text: qsTr("Ignore")
                             font.pixelSize: 11
-                            onClicked: backend.ignoreWordForSession(modelData.word)
+                            onClicked: backend.ignoreWordForSession(issueCard.modelData.word)
                         }
 
-                        Button {
-                            height: 26
-                            visible: modelData.kind === "grammar"
+                        UiButton {
+                            implicitHeight: 24
+                            visible: issueCard.modelData.kind === "grammar"
                             text: qsTr("Ignore Rule")
                             font.pixelSize: 11
-                            onClicked: backend.ignoreGrammarRule(modelData.ruleId)
+                            onClicked: backend.ignoreGrammarRule(issueCard.modelData.ruleId)
                         }
                     }
                 }
@@ -213,7 +217,7 @@ Dialog {
         RowLayout {
             Layout.fillWidth: true
             Item { Layout.fillWidth: true }
-            Button {
+            UiButton {
                 highlighted: true
                 text: qsTr("Close")
                 onClicked: dialog.close()
