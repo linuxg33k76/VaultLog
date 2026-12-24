@@ -37,7 +37,7 @@ A cross-platform Markdown journaling app inspired by DayOne and built with C++17
 ## Build, Test, and Install
 
 ```sh
-./bin/build    # Builds build/vaultlog with qmake6 + make
-./bin/test     # Runs offscreen Qt Test suite
-./bin/install  # Builds Arch package and installs to launcher
+bin/build
+bin/test -V
+cmake --install build --prefix ~/.local
 ```

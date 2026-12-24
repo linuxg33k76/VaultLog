@@ -26,6 +26,7 @@
         <file alias="ScanlineOverlay.qml">ScanlineOverlay.qml</file>
         <file alias="RuledPageOverlay.qml">RuledPageOverlay.qml</file>
         <file alias="EmojiCatalog.js">EmojiCatalog.js</file>
+        <file alias="vaultlog.svg">../share/vaultlog.svg</file>
         <file alias="i18n/en.json">i18n/en.json</file>
     </qresource>
 </RCC>

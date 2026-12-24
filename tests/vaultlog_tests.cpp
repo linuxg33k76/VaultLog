@@ -21,7 +21,7 @@
 #include "translator.h"
 #include "weatherlocation.h"
 
-class MyJournalTests : public QObject {
+class VaultLogTests : public QObject {
     Q_OBJECT
 
 private slots:
@@ -937,5 +937,5 @@ private:
     }
 };
 
-QTEST_MAIN(MyJournalTests)
-#include "myjournal_tests.moc"
+QTEST_MAIN(VaultLogTests)
+#include "vaultlog_tests.moc"
