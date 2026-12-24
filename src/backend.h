@@ -12,6 +12,8 @@
 #include "theme.h"
 #include "weatherlocation.h"
 
+#include <QElapsedTimer>
+#include <QFileSystemWatcher>
 #include <QObject>
 #include <QPointer>
 #include <QSet>
@@ -68,7 +70,16 @@ class Backend : public QObject {
     Q_PROPERTY(QVariantList selectedAssets READ selectedAssets NOTIFY selectionChanged)
     Q_PROPERTY(QString selectedFilePath READ selectedFilePath NOTIFY selectionChanged)
     Q_PROPERTY(int selectedWordCount READ selectedWordCount NOTIFY selectionChanged)
+    Q_PROPERTY(bool selectedIsConflict READ selectedIsConflict NOTIFY selectionChanged)
+    Q_PROPERTY(QString selectedConflictInfo READ selectedConflictInfo NOTIFY selectionChanged)
     Q_PROPERTY(bool dirty READ dirty NOTIFY dirtyChanged)
+
+    // Syncthing & live sync
+    Q_PROPERTY(bool syncthingDetected READ syncthingDetected NOTIFY syncStateChanged)
+    Q_PROPERTY(bool hasStignore READ hasStignore NOTIFY syncStateChanged)
+    Q_PROPERTY(QString syncthingStatusSummary READ syncthingStatusSummary NOTIFY syncStateChanged)
+    Q_PROPERTY(int conflictCount READ conflictCount NOTIFY libraryChanged)
+    Q_PROPERTY(bool externalUpdateAvailable READ externalUpdateAvailable NOTIFY syncStateChanged)
 
     // Preferences & services
     Q_PROPERTY(int maxImageDimension READ maxImageDimension WRITE setMaxImageDimension NOTIFY settingsChanged)
@@ -165,7 +176,15 @@ public:
     QVariantList selectedAssets() const;
     QString selectedFilePath() const { return m_current.filePath; }
     int selectedWordCount() const;
+    bool selectedIsConflict() const { return m_hasSelection && m_current.isSyncConflict; }
+    QString selectedConflictInfo() const { return m_hasSelection ? m_current.conflictInfo : QString(); }
     bool dirty() const { return m_dirty; }
+
+    bool syncthingDetected() const { return m_storage.hasSyncthingFolder(); }
+    bool hasStignore() const { return m_storage.hasSyncthingIgnore(); }
+    QString syncthingStatusSummary() const;
+    int conflictCount() const { return m_conflictCount; }
+    bool externalUpdateAvailable() const { return m_externalUpdateAvailable; }
 
     int maxImageDimension() const { return m_maxImageDimension; }
     void setMaxImageDimension(int dim);
@@ -244,6 +263,12 @@ public:
     Q_INVOKABLE void sendTestNotification();
     Q_INVOKABLE void triggerRclonePush();
     Q_INVOKABLE void triggerRclonePull();
+    Q_INVOKABLE bool writeSyncthingIgnore();
+    Q_INVOKABLE bool keepConflictAsNewEntry();
+    Q_INVOKABLE void selectNextConflict();
+    Q_INVOKABLE void reloadCurrentEntryFromDisk();
+    Q_INVOKABLE void dismissExternalUpdate();
+    Q_INVOKABLE void copyToClipboard(const QString &text);
     Q_INVOKABLE void setThemePreset(const QString &preset);
     Q_INVOKABLE void setLeatherEnabled(bool enabled);
     Q_INVOKABLE void setPageMode(const QString &mode);
@@ -300,6 +325,7 @@ signals:
     void locationResultsChanged();
     void proofreadChanged();
     void diagnosticsChanged();
+    void syncStateChanged();
     void insertMarkdownSnippet(const QString &snippet);
     void dayOneImportFileSelected(const QString &path, const QString &suggestedJournal);
     void pdfExportSucceeded(const QString &outputPath);
@@ -318,6 +344,9 @@ private:
     void insertSnippetIntoBody(const QString &snippet, int cursorPosition);
     void recheckDiagnostics();
     void refreshHighlighter();
+    void rebuildFolderWatcher();
+    void handleExternalFileChange();
+    void suppressSelfWatch();
     void runAsyncImportExport(const QString &initialStage,
                               std::function<ImportExportResult(const ImportExportProgress &)> workerTask,
                               std::function<void(const ImportExportResult &)> onFinishedOnMainThread);
@@ -365,6 +394,11 @@ private:
     double m_defaultLongitude = std::numeric_limits<double>::quiet_NaN();
 
     QString m_statusMessage;
+    QFileSystemWatcher m_folderWatcher;
+    QTimer m_watchDebounce;
+    QElapsedTimer m_selfWriteTimer;
+    bool m_externalUpdateAvailable = false;
+    int m_conflictCount = 0;
     QString m_importExportMessage;
     bool m_needsDataRootSetup = false;
     QString m_defaultSuggestedDataRoot;

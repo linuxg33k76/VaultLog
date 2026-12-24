@@ -709,6 +709,62 @@ private slots:
         QVERIFY(QFileInfo::exists(sharedAbs));
     }
 
+    void syncthingIgnoreConflictDetectionAndPromotion()
+    {
+        QTemporaryDir dataDir;
+        QTemporaryDir themeDir;
+        Theme theme(themeDir.path());
+        Backend backend(&theme, nullptr, "MyJournalTests", QUuid::createUuid().toString(QUuid::Id128));
+        backend.setAutoFetchWeather(false);
+        backend.setDataRoot(dataDir.path());
+
+        QVERIFY(!backend.syncthingDetected());
+        QVERIFY(!backend.hasStignore());
+        QVERIFY(QDir(dataDir.path()).mkdir(".stfolder"));
+        QVERIFY(backend.syncthingDetected());
+
+        // Write .stignore and verify idempotent update preserves custom rules.
+        QVERIFY(backend.writeSyncthingIgnore());
+        QVERIFY(backend.hasStignore());
+        QFile stignore(dataDir.path() + "/.stignore");
+        QVERIFY(stignore.open(QIODevice::ReadWrite | QIODevice::Append));
+        stignore.write("custom-ignore.txt\n");
+        stignore.close();
+        QVERIFY(backend.writeSyncthingIgnore());
+        QVERIFY(stignore.open(QIODevice::ReadOnly));
+        const QString ignoreContent = QString::fromUtf8(stignore.readAll());
+        QVERIFY(ignoreContent.contains("custom-ignore.txt"));
+        QVERIFY(ignoreContent.contains(".myjournal_export_*.pdf"));
+        stignore.close();
+
+        // Create a normal entry and a simulated Syncthing conflict copy alongside it.
+        const QString monthDir = dataDir.path() + "/Personal/2026/12";
+        QVERIFY(QDir().mkpath(monthDir));
+        write(monthDir + "/2026-12-23-01.md",
+              "---\ntitle: Original Log\ndate: 2026-12-23T10:00:00\n---\n\nOriginal text.\n");
+        write(monthDir + "/2026-12-23-01.sync-conflict-20261223-210500-ABC1234.md",
+              "---\ntitle: Conflicted Log\ndate: 2026-12-23T10:00:00\n---\n\nRemote edit text.\n");
+
+        backend.reload();
+        QCOMPARE(backend.conflictCount(), 1);
+        backend.selectNextConflict();
+        QVERIFY(backend.selectedIsConflict());
+        QVERIFY(backend.selectedConflictInfo().contains("ABC1234"));
+
+        // Saving edits to a conflict entry keeps it isolated in its conflict file.
+        backend.updateBody("Remote edit text updated.");
+        QVERIFY(backend.saveCurrentEntry());
+        QVERIFY(backend.selectedIsConflict());
+        QVERIFY(QFileInfo::exists(monthDir + "/2026-12-23-01.md"));
+
+        // Promoting conflict creates a clean new sequential entry and removes the conflict file.
+        QVERIFY(backend.keepConflictAsNewEntry());
+        QVERIFY(!backend.selectedIsConflict());
+        QCOMPARE(backend.conflictCount(), 0);
+        QVERIFY(!QFileInfo::exists(monthDir + "/2026-12-23-01.sync-conflict-20261223-210500-ABC1234.md"));
+        QVERIFY(QFileInfo::exists(monthDir + "/2026-12-23-02.md"));
+    }
+
     void spellCheckerAndPersonalDictionaryWorkWithHunspell()
     {
         QTemporaryDir dictDir;

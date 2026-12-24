@@ -48,6 +48,12 @@ public:
     bool removeAsset(JournalEntry &entry, const QString &relativeAssetPath,
                      bool deleteFile = true, QString *error = nullptr) const;
 
+    // Syncthing helpers
+    bool hasSyncthingFolder() const;
+    bool hasSyncthingIgnore() const;
+    bool ensureSyncthingIgnore(QString *error = nullptr) const;
+    bool promoteConflictToNewEntry(JournalEntry &entry, QString *error = nullptr) const;
+
     static StreakStats computeStreaks(const QList<JournalEntry> &entries, const QDate &today = QDate::currentDate());
     static QStringList extractBodyHashtags(const QString &body);
     static QString deriveTitle(const JournalEntry &entry);

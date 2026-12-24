@@ -471,6 +471,164 @@ Dialog {
             Rectangle { Layout.fillWidth: true; height: 1; color: theme.border }
 
             Label {
+                text: qsTr("Syncthing (Multi-Workstation Sync)")
+                color: theme.foreground
+                font.bold: true
+                font.pixelSize: 12
+            }
+
+            Label {
+                Layout.fillWidth: true
+                text: backend.syncthingStatusSummary
+                color: backend.conflictCount > 0 ? theme.warning : (backend.syncthingDetected ? theme.success : theme.muted)
+                font.pixelSize: 11
+                font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
+                wrapMode: Text.Wrap
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+
+                UiButton {
+                    text: backend.hasStignore ? qsTr("Update .stignore") : qsTr("Create .stignore")
+                    onClicked: backend.writeSyncthingIgnore()
+                }
+
+                UiButton {
+                    text: qsTr("Reload Folder")
+                    onClicked: backend.reload()
+                }
+
+                UiButton {
+                    visible: backend.conflictCount > 0
+                    highlighted: true
+                    text: qsTr("View Conflict (%1)").arg(backend.conflictCount)
+                    onClicked: {
+                        backend.selectNextConflict();
+                        dialog.close();
+                    }
+                }
+
+                Item { Layout.fillWidth: true }
+
+                UiButton {
+                    id: setupGuideToggle
+                    flat: true
+                    property bool expanded: false
+                    text: expanded ? qsTr("Hide Setup Guide ▴") : qsTr("Setup Guide ▾")
+                    font.pixelSize: 11
+                    onClicked: expanded = !expanded
+                }
+            }
+
+            // Collapsible Syncthing Setup Guide card
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredHeight: setupGuideCol.implicitHeight + 20
+                visible: setupGuideToggle.expanded
+                radius: theme.leatherEnabled ? 5 : Math.max(theme.radius, 8)
+                color: theme.isDark ? Qt.darker(theme.surfaceElevated, 1.15) : theme.background
+                border.color: theme.leatherEnabled ? theme.leatherEdge : theme.border
+                border.width: 1
+
+                ColumnLayout {
+                    id: setupGuideCol
+                    anchors.fill: parent
+                    anchors.margins: 10
+                    spacing: 6
+
+                    Label {
+                        Layout.fillWidth: true
+                        text: qsTr("Quick Setup (Arch / Omarchy Linux)")
+                        color: theme.leatherEnabled ? theme.brassHighlight : theme.foreground
+                        font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
+                        font.bold: true
+                        font.pixelSize: 11
+                    }
+
+                    Label {
+                        Layout.fillWidth: true
+                        text: qsTr("1. Install and start Syncthing on each workstation:")
+                        color: theme.muted
+                        font.pixelSize: 10
+                        wrapMode: Text.Wrap
+                    }
+
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: cmdRow.implicitHeight + 10
+                        radius: theme.leatherEnabled ? 3 : 6
+                        color: theme.surface
+                        border.color: theme.border
+                        border.width: 1
+
+                        RowLayout {
+                            id: cmdRow
+                            anchors.fill: parent
+                            anchors.leftMargin: 8
+                            anchors.rightMargin: 6
+                            spacing: 6
+
+                            TextEdit {
+                                id: syncthingCmdText
+                                Layout.fillWidth: true
+                                readOnly: true
+                                selectByMouse: true
+                                text: "sudo pacman -S syncthing\nsystemctl --user enable --now syncthing"
+                                color: theme.foreground
+                                font.family: theme.uiFontFamily
+                                font.pixelSize: 10
+                                wrapMode: TextEdit.NoWrap
+                            }
+
+                            UiButton {
+                                implicitHeight: 24
+                                text: qsTr("Copy")
+                                font.pixelSize: 10
+                                onClicked: backend.copyToClipboard(syncthingCmdText.text)
+                            }
+                        }
+                    }
+
+                    Label {
+                        Layout.fillWidth: true
+                        text: qsTr("2. Open the Syncthing web UI at http://127.0.0.1:8384 (or add a remote device ID to link your other workstation).")
+                        color: theme.muted
+                        font.pixelSize: 10
+                        wrapMode: Text.Wrap
+                    }
+
+                    Label {
+                        Layout.fillWidth: true
+                        text: qsTr("3. Share your VaultLog folder across both devices:\n    %1").arg(backend.dataRoot)
+                        color: theme.muted
+                        font.pixelSize: 10
+                        wrapMode: Text.WrapAnywhere
+                    }
+
+                    Label {
+                        Layout.fillWidth: true
+                        text: qsTr("4. Click \"Create .stignore\" above so temporary export files and OS metadata are ignored. VaultLog auto-reloads incoming edits and flags any .sync-conflict-* copies.")
+                        color: theme.muted
+                        font.pixelSize: 10
+                        wrapMode: Text.Wrap
+                    }
+                }
+            }
+
+            Label {
+                Layout.fillWidth: true
+                visible: !setupGuideToggle.expanded
+                text: qsTr("Share your primary journal folder between workstations with Syncthing. VaultLog auto-reloads incoming changes and preserves unsaved edits.")
+                color: theme.muted
+                font.pixelSize: 10
+                wrapMode: Text.Wrap
+            }
+
+            Rectangle { Layout.fillWidth: true; height: 1; color: theme.border }
+
+            Label {
                 text: qsTr("Cloud Sync (rclone)")
                 color: theme.foreground
                 font.bold: true

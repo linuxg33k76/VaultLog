@@ -890,6 +890,30 @@ ApplicationWindow {
                                 font.bold: true
                                 elide: Text.ElideRight
                             }
+                            Rectangle {
+                                visible: backend.conflictCount > 0
+                                implicitWidth: conflictHdrLbl.implicitWidth + 10
+                                implicitHeight: 15
+                                radius: 3
+                                color: theme.warning
+
+                                Text {
+                                    id: conflictHdrLbl
+                                    anchors.centerIn: parent
+                                    text: qsTr("⚠ %1 CONFLICT").arg(backend.conflictCount)
+                                    font.family: theme.uiFontFamily
+                                    color: "#1a140d"
+                                    font.pixelSize: 8
+                                    font.bold: true
+                                }
+
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: backend.selectNextConflict()
+                                }
+                            }
+
                             Text {
                                 text: qsTr("%1 REC").arg(backend.entries.length)
                                 font.family: theme.uiFontFamily
@@ -1569,6 +1593,93 @@ ApplicationWindow {
                     }
 
                     Rectangle { Layout.fillWidth: true; height: 1; color: theme.pageBorder }
+
+                    // External sync update banner (shown only when disk changed while editor has unsaved edits)
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: extSyncRow.implicitHeight + 12
+                        visible: backend.externalUpdateAvailable
+                        color: theme.isPaperMode ? "#efe2be" : Qt.rgba(0.90, 0.66, 0.24, 0.16)
+                        border.width: 1
+                        border.color: theme.warning
+
+                        RowLayout {
+                            id: extSyncRow
+                            anchors.fill: parent
+                            anchors.leftMargin: 12
+                            anchors.rightMargin: 12
+                            spacing: 8
+
+                            Text {
+                                Layout.fillWidth: true
+                                text: qsTr("⚠ This entry was updated on disk by sync while you had unsaved edits.")
+                                font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
+                                color: theme.pageInk
+                                font.pixelSize: 11
+                                wrapMode: Text.Wrap
+                            }
+
+                            UiButton {
+                                implicitHeight: 24
+                                text: qsTr("Reload Disk")
+                                highlighted: true
+                                font.pixelSize: 10
+                                onClicked: backend.reloadCurrentEntryFromDisk()
+                            }
+
+                            UiButton {
+                                implicitHeight: 24
+                                text: qsTr("Keep Mine")
+                                font.pixelSize: 10
+                                onClicked: backend.dismissExternalUpdate()
+                            }
+                        }
+                    }
+
+                    // Syncthing conflict resolution banner
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: conflictRow.implicitHeight + 12
+                        visible: backend.selectedIsConflict
+                        color: theme.isPaperMode ? "#f3e1c2" : Qt.rgba(0.90, 0.66, 0.24, 0.16)
+                        border.width: 1
+                        border.color: theme.warning
+
+                        RowLayout {
+                            id: conflictRow
+                            anchors.fill: parent
+                            anchors.leftMargin: 12
+                            anchors.rightMargin: 12
+                            spacing: 8
+
+                            Text {
+                                Layout.fillWidth: true
+                                text: backend.selectedConflictInfo !== ""
+                                      ? qsTr("⚠ Syncthing conflict copy (%1)").arg(backend.selectedConflictInfo)
+                                      : qsTr("⚠ Syncthing conflict copy")
+                                font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
+                                color: theme.pageInk
+                                font.pixelSize: 11
+                                font.bold: true
+                                elide: Text.ElideRight
+                            }
+
+                            UiButton {
+                                implicitHeight: 24
+                                text: qsTr("Keep as New Entry")
+                                highlighted: true
+                                font.pixelSize: 10
+                                onClicked: backend.keepConflictAsNewEntry()
+                            }
+
+                            UiButton {
+                                implicitHeight: 24
+                                text: qsTr("Discard...")
+                                font.pixelSize: 10
+                                onClicked: deleteConfirmDialog.openForCurrent()
+                            }
+                        }
+                    }
 
                     // Main Editor / Split / Preview Workspace with Drag & Drop
                     Item {

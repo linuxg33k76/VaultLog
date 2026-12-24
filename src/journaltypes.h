@@ -25,6 +25,8 @@ struct JournalEntry {
     QStringList tags;
     QStringList assets;        // Relative paths inside the month directory, e.g. Assets/photo.jpg
     QString thumbnailPath;     // Absolute path to first image asset, if any
+    bool isSyncConflict = false;
+    QString conflictInfo;      // e.g. "20261223-210500 · ABC1234" parsed from Syncthing filename
 };
 
 struct StreakStats {

@@ -7,6 +7,7 @@
 #include <QClipboard>
 #include <QDesktopServices>
 #include <QDir>
+#include <QDirIterator>
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QHash>
@@ -79,6 +80,18 @@ Backend::Backend(Theme *theme, FilePicker *filePicker, const QString &settingsOr
     m_diagTimer.setSingleShot(true);
     m_diagTimer.setInterval(250);
     connect(&m_diagTimer, &QTimer::timeout, this, &Backend::recheckDiagnostics);
+
+    m_watchDebounce.setSingleShot(true);
+    m_watchDebounce.setInterval(450);
+    connect(&m_watchDebounce, &QTimer::timeout, this, &Backend::handleExternalFileChange);
+    connect(&m_folderWatcher, &QFileSystemWatcher::directoryChanged, this, [this](const QString &) {
+        if (!m_selfWriteTimer.isValid() || m_selfWriteTimer.elapsed() > 750)
+            m_watchDebounce.start();
+    });
+    connect(&m_folderWatcher, &QFileSystemWatcher::fileChanged, this, [this](const QString &) {
+        if (!m_selfWriteTimer.isValid() || m_selfWriteTimer.elapsed() > 750)
+            m_watchDebounce.start();
+    });
 
     connect(&m_spellChecker, &SpellChecker::dictionaryChanged, this, [this] {
         emit proofreadChanged();
@@ -304,10 +317,13 @@ void Backend::reload() {
 
     m_allEntries = m_storage.loadAllEntries();
 
-    // Compute per-journal counts, tag counts, and streaks.
+    // Compute per-journal counts, tag counts, conflict count, and streaks.
     m_journalCounts.clear();
+    m_conflictCount = 0;
     QHash<QString, int> tagCounts;
     for (const JournalEntry &e : m_allEntries) {
+        if (e.isSyncConflict)
+            ++m_conflictCount;
         m_journalCounts[e.journal] = m_journalCounts.value(e.journal).toInt() + 1;
         for (const QString &tag : e.tags)
             tagCounts[tag] = tagCounts.value(tag) + 1;
@@ -348,6 +364,9 @@ void Backend::reload() {
     } else if (!m_filteredEntries.isEmpty()) {
         selectEntry(m_filteredEntries.first().toMap().value("id").toString());
     }
+
+    rebuildFolderWatcher();
+    emit syncStateChanged();
 
     emit libraryChanged();
 }
@@ -439,6 +458,8 @@ void Backend::rebuildFilteredEntries(bool syncSelectionToFilter) {
         map.insert("location", e.location);
         map.insert("tags", e.tags);
         map.insert("hasAssets", !e.assets.isEmpty());
+        map.insert("isSyncConflict", e.isSyncConflict);
+        map.insert("conflictInfo", e.conflictInfo);
         map.insert("thumbnailUrl", e.thumbnailPath.isEmpty() ? QString() : QUrl::fromLocalFile(e.thumbnailPath).toString());
 
         QString excerpt = e.body;
@@ -644,11 +665,16 @@ bool Backend::saveCurrentEntry() {
         m_current.title = Storage::deriveTitle(m_current);
 
     QString err;
+    suppressSelfWatch();
     if (!m_storage.saveEntry(m_current, &err)) {
         setStatus(err.isEmpty() ? tr("Failed to save entry.") : err);
         return false;
     }
 
+    if (m_externalUpdateAvailable) {
+        m_externalUpdateAvailable = false;
+        emit syncStateChanged();
+    }
     markDirty(false);
     reload();
     emit selectionChanged();
@@ -662,6 +688,7 @@ bool Backend::deleteCurrentEntry() {
         return false;
 
     QString err;
+    suppressSelfWatch();
     if (!m_storage.deleteEntry(m_current, &err)) {
         setStatus(err);
         return false;
@@ -669,6 +696,10 @@ bool Backend::deleteCurrentEntry() {
 
     m_hasSelection = false;
     m_current = {};
+    if (m_externalUpdateAvailable) {
+        m_externalUpdateAvailable = false;
+        emit syncStateChanged();
+    }
     markDirty(false);
     reload();
     setStatus(tr("Entry deleted."));
@@ -677,6 +708,7 @@ bool Backend::deleteCurrentEntry() {
 
 bool Backend::createJournal(const QString &name, const QString &icon) {
     QString err;
+    suppressSelfWatch();
     if (!m_storage.createJournal(name, icon, &err)) {
         setStatus(err);
         return false;
@@ -701,6 +733,7 @@ bool Backend::updateJournal(const QString &oldName, const QString &newName, cons
     const bool renamed = (cleanOld != cleanNew);
 
     QString err;
+    suppressSelfWatch();
     if (renamed && !m_storage.renameJournal(cleanOld, cleanNew, &err)) {
         setStatus(err);
         return false;
@@ -918,6 +951,150 @@ void Backend::openAsset(const QString &relativeAssetPath) {
         QDesktopServices::openUrl(QUrl::fromLocalFile(abs));
 }
 
+QString Backend::syncthingStatusSummary() const {
+    if (m_storage.rootDir().isEmpty())
+        return tr("Choose a storage folder first.");
+    QStringList parts;
+    if (syncthingDetected())
+        parts << tr("Syncthing folder detected (.stfolder found)");
+    else
+        parts << tr("Standard folder (share via Syncthing to sync across workstations)");
+    if (hasStignore())
+        parts << tr(".stignore present");
+    else
+        parts << tr("no .stignore yet");
+    if (m_conflictCount > 0)
+        parts << tr("%1 sync conflict(s)").arg(m_conflictCount);
+    return parts.join(" · ");
+}
+
+bool Backend::writeSyncthingIgnore() {
+    QString err;
+    suppressSelfWatch();
+    if (!m_storage.ensureSyncthingIgnore(&err)) {
+        setStatus(err);
+        return false;
+    }
+    emit syncStateChanged();
+    setStatus(tr("Updated .stignore with recommended Syncthing rules."));
+    return true;
+}
+
+bool Backend::keepConflictAsNewEntry() {
+    if (!m_hasSelection || !m_current.isSyncConflict)
+        return false;
+    QString err;
+    suppressSelfWatch();
+    if (!m_storage.promoteConflictToNewEntry(m_current, &err)) {
+        setStatus(err);
+        return false;
+    }
+    markDirty(false);
+    reload();
+    emit selectionChanged();
+    setStatus(tr("Saved conflict copy as %1").arg(QFileInfo(m_current.filePath).fileName()));
+    return true;
+}
+
+void Backend::selectNextConflict() {
+    if (m_conflictCount == 0)
+        return;
+    int startIdx = -1;
+    if (m_hasSelection) {
+        for (int i = 0; i < m_allEntries.size(); ++i) {
+            if (m_allEntries[i].id == m_current.id) {
+                startIdx = i;
+                break;
+            }
+        }
+    }
+    for (int offset = 1; offset <= m_allEntries.size(); ++offset) {
+        const JournalEntry &e = m_allEntries[(startIdx + offset) % m_allEntries.size()];
+        if (e.isSyncConflict) {
+            if (m_activeJournal != "" && m_activeJournal != e.journal)
+                setActiveJournal("");
+            selectEntry(e.id);
+            return;
+        }
+    }
+}
+
+void Backend::reloadCurrentEntryFromDisk() {
+    m_externalUpdateAvailable = false;
+    markDirty(false);
+    reload();
+    emit syncStateChanged();
+    setStatus(tr("Reloaded latest entry from disk."));
+}
+
+void Backend::dismissExternalUpdate() {
+    m_externalUpdateAvailable = false;
+    emit syncStateChanged();
+    setStatus(tr("Keeping your local edits — saving will overwrite the synced file."));
+}
+
+void Backend::copyToClipboard(const QString &text) {
+    if (QClipboard *cb = QGuiApplication::clipboard()) {
+        cb->setText(text);
+        setStatus(tr("Copied to clipboard."));
+    }
+}
+
+void Backend::suppressSelfWatch() {
+    m_selfWriteTimer.restart();
+}
+
+void Backend::rebuildFolderWatcher() {
+    const QStringList oldDirs = m_folderWatcher.directories();
+    if (!oldDirs.isEmpty())
+        m_folderWatcher.removePaths(oldDirs);
+    const QStringList oldFiles = m_folderWatcher.files();
+    if (!oldFiles.isEmpty())
+        m_folderWatcher.removePaths(oldFiles);
+
+    const QString root = m_storage.rootDir();
+    if (root.isEmpty() || !QDir(root).exists())
+        return;
+
+    QStringList dirsToWatch;
+    dirsToWatch.append(root);
+    QDirIterator it(root, QDir::Dirs | QDir::NoDotAndDotDot, QDirIterator::Subdirectories);
+    while (it.hasNext()) {
+        const QString d = it.next();
+        const QString rel = QDir(root).relativeFilePath(d);
+        if (rel.startsWith('.') || rel.contains("/.") || rel.endsWith("/Assets") || rel.contains("/Assets/"))
+            continue;
+        dirsToWatch.append(d);
+        if (dirsToWatch.size() >= 200)
+            break;
+    }
+    m_folderWatcher.addPaths(dirsToWatch);
+
+    if (m_hasSelection && !m_current.filePath.isEmpty() && QFileInfo::exists(m_current.filePath))
+        m_folderWatcher.addPath(m_current.filePath);
+}
+
+void Backend::handleExternalFileChange() {
+    if (m_dirty && m_hasSelection && !m_current.filePath.isEmpty() && QFileInfo::exists(m_current.filePath)) {
+        const JournalEntry diskEntry = m_storage.loadEntryFromFile(m_current.filePath, m_current.journal);
+        if (diskEntry.body != m_current.body || diskEntry.title != m_current.title) {
+            if (!m_externalUpdateAvailable) {
+                m_externalUpdateAvailable = true;
+                emit syncStateChanged();
+                setStatus(tr("Active entry changed on disk (sync) — click Reload or keep your edits."));
+            }
+        }
+        rebuildFolderWatcher();
+        return;
+    }
+    const QString prevId = m_hasSelection ? m_current.id : QString();
+    reload();
+    if (!prevId.isEmpty() && m_hasSelection && m_current.id == prevId)
+        setStatus(tr("Synced updates from disk."));
+    else if (m_conflictCount > 0)
+        setStatus(tr("Detected %1 sync conflict(s) in journal folder.").arg(m_conflictCount));
+}
+
 bool Backend::deleteAsset(const QString &relativeAssetPath) {
     if (!m_hasSelection || relativeAssetPath.trimmed().isEmpty())
         return false;
@@ -953,6 +1130,7 @@ bool Backend::deleteAsset(const QString &relativeAssetPath) {
     }
 
     QString err;
+    suppressSelfWatch();
     if (!m_storage.removeAsset(m_current, normRel, !sharedByOtherEntry, &err)) {
         setStatus(err);
         return false;

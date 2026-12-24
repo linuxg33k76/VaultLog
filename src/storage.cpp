@@ -306,10 +306,29 @@ JournalEntry Storage::parseMarkdown(const QString &content, const QString &fileP
     entry.journal = journalName;
 
     const QFileInfo fi(filePath);
+    const QString fileName = fi.fileName();
+    static const QRegularExpression conflictRe(
+        "^(\\d{4})-(\\d{2})-(\\d{2})-(\\d+)\\.sync-conflict-([0-9]{8})-([0-9]{6})(?:-([^.]+))?\\.md$");
     static const QRegularExpression nameRe("^(\\d{4})-(\\d{2})-(\\d{2})-(\\d+)\\.md$");
-    const auto nameMatch = nameRe.match(fi.fileName());
+    const auto conflictMatch = conflictRe.match(fileName);
+    const auto nameMatch = nameRe.match(fileName);
     QDate fileDate;
-    if (nameMatch.hasMatch()) {
+    if (conflictMatch.hasMatch()) {
+        fileDate = QDate(conflictMatch.captured(1).toInt(), conflictMatch.captured(2).toInt(), conflictMatch.captured(3).toInt());
+        entry.entryNumber = conflictMatch.captured(4).toInt();
+        entry.isSyncConflict = true;
+        const QString d = conflictMatch.captured(5);
+        const QString t = conflictMatch.captured(6);
+        const QString dev = conflictMatch.captured(7);
+        QString info = QString("%1-%2-%3 %4:%5")
+                           .arg(d.mid(0, 4), d.mid(4, 2), d.mid(6, 2), t.mid(0, 2), t.mid(2, 2));
+        if (!dev.isEmpty())
+            info += " · " + dev.left(7);
+        entry.conflictInfo = info;
+    } else if (fileName.contains(".sync-conflict-")) {
+        entry.isSyncConflict = true;
+        entry.conflictInfo = QObject::tr("Sync conflict copy");
+    } else if (nameMatch.hasMatch()) {
         fileDate = QDate(nameMatch.captured(1).toInt(), nameMatch.captured(2).toInt(), nameMatch.captured(3).toInt());
         entry.entryNumber = nameMatch.captured(4).toInt();
     }
@@ -541,8 +560,8 @@ bool Storage::saveEntry(JournalEntry &entry, QString *error) const {
     const QDate targetDate = entry.dateTime.date();
     const QString expectedPrefix = targetDate.toString("yyyy-MM-dd-");
 
-    bool needsRelocate = oldPath.isEmpty() || !oldInfo.fileName().startsWith(expectedPrefix);
-    if (!oldPath.isEmpty()) {
+    bool needsRelocate = !entry.isSyncConflict && (oldPath.isEmpty() || !oldInfo.fileName().startsWith(expectedPrefix));
+    if (!entry.isSyncConflict && !oldPath.isEmpty()) {
         const QString oldRel = QDir(m_rootDir).relativeFilePath(oldPath);
         if (oldRel.section('/', 0, 0) != entry.journal)
             needsRelocate = true;
@@ -774,6 +793,92 @@ bool Storage::removeAsset(JournalEntry &entry, const QString &relativeAssetPath,
             }
         }
     }
+    return true;
+}
+
+bool Storage::hasSyncthingFolder() const {
+    if (m_rootDir.isEmpty())
+        return false;
+    return QDir(m_rootDir + "/.stfolder").exists();
+}
+
+bool Storage::hasSyncthingIgnore() const {
+    if (m_rootDir.isEmpty())
+        return false;
+    return QFileInfo::exists(m_rootDir + "/.stignore");
+}
+
+bool Storage::ensureSyncthingIgnore(QString *error) const {
+    if (m_rootDir.isEmpty()) {
+        if (error) *error = QObject::tr("Storage folder is not configured.");
+        return false;
+    }
+    if (!QDir().mkpath(m_rootDir)) {
+        if (error) *error = QObject::tr("Could not access storage folder: %1").arg(m_rootDir);
+        return false;
+    }
+
+    const QString path = m_rootDir + "/.stignore";
+    const QStringList recommendedRules{
+        QStringLiteral("(?d).DS_Store"),
+        QStringLiteral("(?d)Thumbs.db"),
+        QStringLiteral("(?d)desktop.ini"),
+        QStringLiteral("*.tmp"),
+        QStringLiteral("*.part"),
+        QStringLiteral(".myjournal_export_*.pdf"),
+    };
+
+    QString existing;
+    QFile readFile(path);
+    if (readFile.exists() && readFile.open(QIODevice::ReadOnly))
+        existing = QString::fromUtf8(readFile.readAll());
+
+    QStringList existingLines;
+    for (const QString &line : existing.split('\n'))
+        existingLines.append(line.trimmed());
+
+    QStringList missing;
+    for (const QString &rule : recommendedRules) {
+        if (!existingLines.contains(rule))
+            missing.append(rule);
+    }
+
+    if (existing.isEmpty()) {
+        QString content = QStringLiteral("// VaultLog / MyJournal Syncthing ignore rules\n");
+        content += recommendedRules.join('\n') + '\n';
+        return writeAtomic(path, content.toUtf8(), error);
+    }
+
+    if (missing.isEmpty())
+        return true;
+
+    QString updated = existing;
+    if (!updated.endsWith('\n'))
+        updated += '\n';
+    updated += QStringLiteral("\n// VaultLog / MyJournal Syncthing ignore rules\n");
+    updated += missing.join('\n') + '\n';
+    return writeAtomic(path, updated.toUtf8(), error);
+}
+
+bool Storage::promoteConflictToNewEntry(JournalEntry &entry, QString *error) const {
+    if (!entry.isSyncConflict || entry.filePath.isEmpty())
+        return false;
+
+    const QString oldPath = entry.filePath;
+    const QDate targetDate = entry.dateTime.isValid() ? entry.dateTime.date() : QDate::currentDate();
+    entry.entryNumber = nextEntryNumber(entry.journal, targetDate);
+    entry.filePath = entryFilePath(m_rootDir, entry.journal, targetDate, entry.entryNumber);
+    entry.isSyncConflict = false;
+    entry.conflictInfo.clear();
+
+    if (!saveEntry(entry, error)) {
+        entry.filePath = oldPath;
+        entry.isSyncConflict = true;
+        return false;
+    }
+
+    if (oldPath != entry.filePath && QFileInfo::exists(oldPath))
+        QFile::remove(oldPath);
     return true;
 }
 

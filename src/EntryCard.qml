@@ -114,6 +114,25 @@ Item {
                         elide: Text.ElideRight
                     }
 
+                    Rectangle {
+                        visible: !!root.entry.isSyncConflict
+                        implicitWidth: conflictPillLbl.implicitWidth + 8
+                        implicitHeight: 15
+                        radius: 3
+                        color: theme.warning
+
+                        Text {
+                            id: conflictPillLbl
+                            anchors.centerIn: parent
+                            text: qsTr("CONFLICT")
+                            font.family: theme.uiFontFamily
+                            font.letterSpacing: 0.4
+                            color: "#1a140d"
+                            font.pixelSize: 8
+                            font.bold: true
+                        }
+                    }
+
                     Text {
                         text: root.entry.moonEmoji || ""
                         font.pixelSize: 11
