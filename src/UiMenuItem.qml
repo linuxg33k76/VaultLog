@@ -9,6 +9,7 @@ MenuItem {
     topPadding: 0
     bottomPadding: 0
     font.pixelSize: 11
+    font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
 
     contentItem: Text {
         text: control.text
@@ -22,7 +23,7 @@ MenuItem {
     }
 
     background: Rectangle {
-        radius: Math.max(theme.radius, 6)
+        radius: theme.leatherEnabled ? 4 : Math.max(theme.radius, 6)
         color: control.highlighted && control.enabled ? theme.accent : "transparent"
     }
 }

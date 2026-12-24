@@ -11,6 +11,7 @@ ComboBox {
     topInset: 0
     bottomInset: 0
     font.pixelSize: 12
+    font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
 
     delegate: ItemDelegate {
         id: comboDelegate
@@ -33,6 +34,7 @@ ComboBox {
         contentItem: Text {
             text: comboDelegate.itemLabel
             font.pixelSize: 12
+            font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
             font.weight: comboDelegate.highlighted ? Font.Medium : Font.Normal
             color: comboDelegate.highlighted ? theme.accentForeground : theme.foreground
             verticalAlignment: Text.AlignVCenter
@@ -40,7 +42,7 @@ ComboBox {
         }
 
         background: Rectangle {
-            radius: Math.max(theme.radius, 6)
+            radius: theme.leatherEnabled ? 4 : Math.max(theme.radius, 6)
             color: comboDelegate.highlighted
                    ? theme.accent
                    : (comboDelegate.hovered ? theme.surfaceElevated : "transparent")
@@ -68,10 +70,12 @@ ComboBox {
     background: Rectangle {
         implicitWidth: 140
         implicitHeight: 32
-        radius: Math.max(theme.radius, 8)
+        radius: theme.leatherEnabled ? 4 : Math.max(theme.radius, 8)
         color: control.hovered && control.enabled ? Qt.lighter(theme.surfaceElevated, 1.06) : theme.surfaceElevated
         border.width: control.activeFocus || control.pressed ? 1.5 : 1
-        border.color: control.activeFocus || control.pressed ? theme.accent : theme.border
+        border.color: control.activeFocus || control.pressed
+                      ? theme.accent
+                      : (theme.leatherEnabled ? theme.leatherEdge : theme.border)
         opacity: control.enabled ? 1.0 : 0.55
     }
 
@@ -92,9 +96,9 @@ ComboBox {
 
         background: Rectangle {
             color: theme.surface
-            border.color: theme.border
+            border.color: theme.leatherEnabled ? theme.leatherEdge : theme.border
             border.width: 1
-            radius: Math.max(theme.radius, 10)
+            radius: theme.leatherEnabled ? 5 : Math.max(theme.radius, 10)
         }
     }
 }

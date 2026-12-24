@@ -27,6 +27,14 @@ QString extractTomlHex(const QString &text, const QString &key) {
     return hexRe.match(val).hasMatch() ? val : QString();
 }
 
+QColor blendColors(const QColor &a, const QColor &b, double t) {
+    const double u = 1.0 - t;
+    return QColor::fromRgbF(
+        a.redF() * u + b.redF() * t,
+        a.greenF() * u + b.greenF() * t,
+        a.blueF() * u + b.blueF() * t);
+}
+
 bool colorsEqual(const ThemeColors &a, const ThemeColors &b) {
     return a.isDark == b.isDark &&
            a.accent == b.accent &&
@@ -36,7 +44,13 @@ bool colorsEqual(const ThemeColors &a, const ThemeColors &b) {
            a.surfaceElevated == b.surfaceElevated &&
            a.foreground == b.foreground &&
            a.muted == b.muted &&
-           a.border == b.border;
+           a.border == b.border &&
+           a.brown == b.brown &&
+           a.selection == b.selection &&
+           a.red == b.red &&
+           a.orange == b.orange &&
+           a.yellow == b.yellow &&
+           a.green == b.green;
 }
 
 } // namespace
@@ -91,7 +105,139 @@ void Theme::setPreset(const QString &preset) {
 }
 
 QStringList Theme::availablePresets() const {
-    return {"omarchy", "dayone-dark", "dayone-light", "sepia", "nord"};
+    return {"omarchy", "field-folio", "holotape", "dayone-dark", "dayone-light", "sepia", "nord"};
+}
+
+void Theme::setLeatherEnabled(bool enabled) {
+    if (m_leatherEnabled == enabled)
+        return;
+    m_leatherEnabled = enabled;
+    emit changed();
+}
+
+void Theme::setPageMode(const QString &mode) {
+    const QString norm = (mode.trimmed().toLower() == "paper") ? QStringLiteral("paper") : QStringLiteral("slate");
+    if (m_pageMode == norm)
+        return;
+    m_pageMode = norm;
+    emit changed();
+}
+
+void Theme::setSpineStyle(const QString &style) {
+    const QString norm = (style.trimmed().toLower() == "rings") ? QStringLiteral("rings") : QStringLiteral("bands");
+    if (m_spineStyle == norm)
+        return;
+    m_spineStyle = norm;
+    emit changed();
+}
+
+void Theme::setEditorFontStyle(const QString &style) {
+    const QString lower = style.trimmed().toLower();
+    const QString norm = (lower == "serif" || lower == "mono") ? lower : QStringLiteral("auto");
+    if (m_editorFontStyle == norm)
+        return;
+    m_editorFontStyle = norm;
+    emit changed();
+}
+
+void Theme::setScanlinesEnabled(bool enabled) {
+    if (m_scanlinesEnabled == enabled)
+        return;
+    m_scanlinesEnabled = enabled;
+    emit changed();
+}
+
+QString Theme::leatherDark() const {
+    if (isHolotape())
+        return QStringLiteral("#1d2422");
+    if (!m_leatherEnabled)
+        return m_colors.sidebarBg;
+    if (!m_colors.isDark)
+        return QStringLiteral("#2b1d14");
+    const QColor base("#1e1610");
+    return blendColors(base, QColor(m_colors.background), 0.24).name();
+}
+
+QString Theme::leatherPocket() const {
+    if (isHolotape())
+        return QStringLiteral("#171d1b");
+    if (!m_leatherEnabled)
+        return m_colors.sidebarBg;
+    if (!m_colors.isDark)
+        return QStringLiteral("#22160f");
+    const QColor base("#15100c");
+    return blendColors(base, QColor(m_colors.sidebarBg), 0.30).name();
+}
+
+QString Theme::leatherEdge() const {
+    if (isHolotape())
+        return QStringLiteral("#44534d");
+    if (!m_leatherEnabled)
+        return m_colors.border;
+    return blendColors(QColor("#523b26"), QColor(m_colors.brown), 0.35).name();
+}
+
+QString Theme::stitchColor() const {
+    if (isHolotape())
+        return QStringLiteral("#e5a93c");
+    if (!m_leatherEnabled)
+        return m_colors.border;
+    return blendColors(QColor(m_colors.brown).lighter(145), QColor(m_colors.accent), 0.18).name();
+}
+
+QString Theme::pageBg() const {
+    return isPaperMode() ? QStringLiteral("#efe5cf") : m_colors.background;
+}
+
+QString Theme::pageSurface() const {
+    return isPaperMode() ? QStringLiteral("#e5d8bc") : m_colors.surface;
+}
+
+QString Theme::pageInk() const {
+    return isPaperMode() ? QStringLiteral("#2b2117") : m_colors.foreground;
+}
+
+QString Theme::pageMuted() const {
+    return isPaperMode() ? QStringLiteral("#6b5842") : m_colors.muted;
+}
+
+QString Theme::pageBorder() const {
+    return isPaperMode() ? QStringLiteral("#c7b796") : m_colors.border;
+}
+
+QString Theme::pageRule() const {
+    return isPaperMode() ? QStringLiteral("#d8cbb0") : QColor(m_colors.muted).darker(140).name();
+}
+
+QString Theme::pageMarginRule() const {
+    return isPaperMode() ? QStringLiteral("#c48175") : QColor(m_colors.accent).darker(160).name();
+}
+
+QString Theme::pageAccent() const {
+    if (isPaperMode()) {
+        // Darken bright CRT accents slightly so text/links remain readable on parchment
+        const QColor a(m_colors.accent);
+        auto linear = [](double v) { return v <= .04045 ? v / 12.92 : std::pow((v + .055) / 1.055, 2.4); };
+        const double lum = .2126 * linear(a.redF()) + .7152 * linear(a.greenF()) + .0722 * linear(a.blueF());
+        return lum > 0.35 ? blendColors(a, QColor("#2a1e12"), 0.50).name() : m_colors.accent;
+    }
+    return m_colors.accent;
+}
+
+QString Theme::editorFontFamily() const {
+    if (m_editorFontStyle == QLatin1String("serif"))
+        return QStringLiteral("Liberation Serif");
+    if (m_editorFontStyle == QLatin1String("mono"))
+        return QStringLiteral("iA Writer Mono S");
+    return isPaperMode() ? QStringLiteral("Liberation Serif") : QStringLiteral("JetBrainsMono Nerd Font");
+}
+
+QString Theme::titleFontFamily() const {
+    if (m_editorFontStyle == QLatin1String("mono"))
+        return QStringLiteral("JetBrainsMono Nerd Font");
+    if (m_editorFontStyle == QLatin1String("serif"))
+        return QStringLiteral("Liberation Serif");
+    return isPaperMode() ? QStringLiteral("Liberation Serif") : QStringLiteral("JetBrainsMono Nerd Font");
 }
 
 void Theme::refreshRounding() {
@@ -121,6 +267,12 @@ ThemeColors Theme::readOmarchyColors(const QString &path) {
     colors.foreground = "#e6e6e8";
     colors.muted = "#8e8e96";
     colors.border = "#27272e";
+    colors.brown = "#7d5b28";
+    colors.selection = "#2b2b34";
+    colors.red = "#ff5e57";
+    colors.orange = "#ffa63b";
+    colors.yellow = "#ffe055";
+    colors.green = "#42f59e";
 
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly))
@@ -133,43 +285,72 @@ ThemeColors Theme::readOmarchyColors(const QString &path) {
     else if (mode == "dark")
         colors.isDark = true;
 
-    auto pick = [&](const QString &primary, const QString &fallback = {}) -> QString {
+    auto pick = [&](const QString &primary, const QString &fallback = {}, const QString &fallback2 = {}) -> QString {
         QString v = extractTomlHex(text, primary);
         if (v.isEmpty() && !fallback.isEmpty())
             v = extractTomlHex(text, fallback);
+        if (v.isEmpty() && !fallback2.isEmpty())
+            v = extractTomlHex(text, fallback2);
         return v;
     };
 
     if (const QString v = pick("accent"); !v.isEmpty()) colors.accent = v;
     if (const QString v = pick("background", "bg"); !v.isEmpty()) colors.background = v;
-    if (const QString v = pick("dark_bg", "darker_bg"); !v.isEmpty()) colors.sidebarBg = v;
-    else colors.sidebarBg = QColor(colors.background).darker(colors.isDark ? 115 : 104).name();
+    if (const QString v = pick("dark_background", "dark_bg", "darker_background"); !v.isEmpty())
+        colors.sidebarBg = v;
+    else if (const QString v = pick("darker_bg"); !v.isEmpty())
+        colors.sidebarBg = v;
+    else
+        colors.sidebarBg = QColor(colors.background).darker(colors.isDark ? 115 : 104).name();
 
-    if (const QString v = pick("lighter_bg", "selection"); !v.isEmpty()) {
+    if (const QString v = pick("lighter_background", "lighter_bg", "selection"); !v.isEmpty()) {
         colors.surfaceElevated = v;
-        colors.border = v;
+        colors.border = pick("muted", "selection", "lighter_background");
+        if (colors.border.isEmpty())
+            colors.border = v;
     }
     const QColor bg(colors.background);
-    colors.surface = colors.isDark ? bg.lighter(115).name() : bg.darker(102).name();
+    if (const QString v = pick("lighter_background", "lighter_bg"); !v.isEmpty())
+        colors.surface = blendColors(bg, QColor(v), 0.55).name();
+    else
+        colors.surface = colors.isDark ? bg.lighter(115).name() : bg.darker(102).name();
 
     if (const QString v = pick("foreground", "fg"); !v.isEmpty()) colors.foreground = v;
-    if (const QString v = pick("dark_fg", "muted"); !v.isEmpty()) colors.muted = v;
+    if (const QString v = pick("dark_foreground", "dark_fg", "muted"); !v.isEmpty()) colors.muted = v;
+    if (const QString v = pick("selection"); !v.isEmpty()) colors.selection = v;
+    if (const QString v = pick("brown"); !v.isEmpty()) colors.brown = v;
+    if (const QString v = pick("red"); !v.isEmpty()) colors.red = v;
+    if (const QString v = pick("orange"); !v.isEmpty()) colors.orange = v;
+    if (const QString v = pick("yellow"); !v.isEmpty()) colors.yellow = v;
+    if (const QString v = pick("green"); !v.isEmpty()) colors.green = v;
 
     return colors;
 }
 
 ThemeColors Theme::presetColors(const QString &preset) {
+    if (preset == "field-folio") {
+        return {true, "#c49a52", "#1a1410", "#130e0b", "#211914", "#2e231c", "#eadbc2", "#a08b70", "#4f3b28",
+                "#8c6223", "#3d2c1e", "#e06c5c", "#e09f3e", "#f0cf65", "#7ec482"};
+    }
+    if (preset == "holotape") {
+        return {true, "#e5a93c", "#141918", "#1c2220", "#1d2523", "#2a3431", "#b9f2c8", "#7aa38b", "#44534d",
+                "#8f6224", "#264236", "#e06253", "#e5a93c", "#f2d06b", "#62e08a"};
+    }
     if (preset == "dayone-dark") {
-        return {true, "#4da6ff", "#17191e", "#111317", "#1d2027", "#282c36", "#eaedf3", "#8b93a5", "#2d323e"};
+        return {true, "#4da6ff", "#17191e", "#111317", "#1d2027", "#282c36", "#eaedf3", "#8b93a5", "#2d323e",
+                "#7d5b28", "#23364d", "#ff5e57", "#ffa63b", "#ffe055", "#42f59e"};
     }
     if (preset == "dayone-light") {
-        return {false, "#2b82d9", "#ffffff", "#f4f6f9", "#f9fafc", "#eaeff5", "#1c222b", "#647082", "#dde3ec"};
+        return {false, "#2b82d9", "#ffffff", "#f4f6f9", "#f9fafc", "#eaeff5", "#1c222b", "#647082", "#dde3ec",
+                "#8c6223", "#d4e6fa", "#d84a3e", "#d9822b", "#c9971c", "#2d9d5f"};
     }
     if (preset == "sepia") {
-        return {false, "#b4632c", "#f7f1e3", "#ede3ce", "#fcf8ee", "#e5d7be", "#3b2f24", "#7b6855", "#dfd0b6"};
+        return {false, "#b4632c", "#f7f1e3", "#ede3ce", "#fcf8ee", "#e5d7be", "#3b2f24", "#7b6855", "#dfd0b6",
+                "#8c5219", "#dfd0b6", "#b84333", "#c46d24", "#b88a1e", "#5b8244"};
     }
     if (preset == "nord") {
-        return {true, "#88c0d0", "#2e3440", "#242933", "#3b4252", "#434c5e", "#eceff4", "#9aa5b8", "#4c566a"};
+        return {true, "#88c0d0", "#2e3440", "#242933", "#3b4252", "#434c5e", "#eceff4", "#9aa5b8", "#4c566a",
+                "#7d5b28", "#434c5e", "#bf616a", "#d08770", "#ebcb8b", "#a3be8c"};
     }
     return {};
 }

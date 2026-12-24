@@ -15,6 +15,8 @@ Item {
         text: hdr.title
         color: theme.foreground
         font.pixelSize: 14
+        font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
+        font.letterSpacing: theme.leatherEnabled ? 0.6 : 0
         font.bold: true
         elide: Text.ElideRight
     }
@@ -24,6 +26,6 @@ Item {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         height: 1
-        color: theme.border
+        color: theme.leatherEnabled ? theme.leatherEdge : theme.border
     }
 }

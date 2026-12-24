@@ -36,9 +36,9 @@ Popup {
 
     background: Rectangle {
         color: theme.surface
-        border.color: theme.border
+        border.color: theme.leatherEnabled ? theme.leatherEdge : theme.border
         border.width: 1
-        radius: Math.max(theme.radius, 10)
+        radius: theme.leatherEnabled ? 5 : Math.max(theme.radius, 10)
     }
 
     contentItem: ColumnLayout {
@@ -58,8 +58,9 @@ Popup {
                 text: popup.issue && popup.issue.kind === "spell"
                       ? qsTr("SPELLING: \"%1\"").arg(popup.issue.word || "")
                       : qsTr("GRAMMAR")
-                color: popup.issue && popup.issue.kind === "spell" ? "#ff7a69" : "#cca46d"
+                color: popup.issue && popup.issue.kind === "spell" ? theme.danger : theme.warning
                 font.pixelSize: 10
+                font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
                 font.bold: true
                 elide: Text.ElideRight
             }
@@ -231,7 +232,7 @@ Popup {
                     required property var modelData
                     Layout.preferredWidth: 28
                     Layout.preferredHeight: 25
-                    radius: Math.max(theme.radius, 6)
+                    radius: theme.leatherEnabled ? 4 : Math.max(theme.radius, 6)
                     color: iconHover.hovered ? theme.accent : theme.surfaceElevated
 
                     Text {
@@ -278,7 +279,7 @@ Popup {
                     required property var modelData
                     Layout.fillWidth: true
                     height: 23
-                    radius: Math.max(theme.radius, 6)
+                    radius: theme.leatherEnabled ? 4 : Math.max(theme.radius, 6)
                     color: (modelData.active && clipHover.hovered) ? theme.surfaceElevated : "transparent"
                     opacity: modelData.active ? 1.0 : 0.4
 
@@ -287,6 +288,7 @@ Popup {
                         text: modelData.label
                         color: theme.foreground
                         font.pixelSize: 11
+                        font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
                     }
 
                     HoverHandler { id: clipHover }

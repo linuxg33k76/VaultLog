@@ -19,9 +19,9 @@ Dialog {
 
     background: Rectangle {
         color: theme.surface
-        border.color: theme.border
+        border.color: theme.leatherEnabled ? theme.leatherEdge : theme.border
         border.width: 1
-        radius: Math.max(theme.radius, 12)
+        radius: theme.leatherEnabled ? 6 : Math.max(theme.radius, 12)
     }
 
     contentItem: ScrollView {
@@ -89,6 +89,8 @@ Dialog {
                     Layout.fillWidth: true
                     model: [
                         { id: "omarchy", label: qsTr("Omarchy (Follow System Live)") },
+                        { id: "field-folio", label: qsTr("Field Folio (Leather & Brass)") },
+                        { id: "holotape", label: qsTr("Holotape (Retro Cassette)") },
                         { id: "dayone-dark", label: qsTr("DayOne Dark") },
                         { id: "dayone-light", label: qsTr("DayOne Light") },
                         { id: "sepia", label: qsTr("Sepia Paper") },
@@ -104,6 +106,115 @@ Dialog {
                     }
                     onActivated: backend.setThemePreset(currentValue)
                 }
+            }
+
+            UiSwitch {
+                visible: !theme.isHolotape
+                text: qsTr("Leather cover, stitching & spine")
+                checked: theme.leatherEnabled
+                onToggled: backend.setLeatherEnabled(checked)
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+                visible: theme.leatherEnabled
+
+                Label {
+                    text: qsTr("Page surface:")
+                    color: theme.muted
+                    font.pixelSize: 11
+                    Layout.preferredWidth: 110
+                }
+
+                UiButton {
+                    text: qsTr("CRT Slate")
+                    highlighted: theme.pageMode === "slate"
+                    flat: theme.pageMode !== "slate"
+                    font.pixelSize: 11
+                    onClicked: backend.setPageMode("slate")
+                }
+
+                UiButton {
+                    text: qsTr("Archival Paper")
+                    highlighted: theme.pageMode === "paper"
+                    flat: theme.pageMode !== "paper"
+                    font.pixelSize: 11
+                    onClicked: backend.setPageMode("paper")
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+                visible: theme.leatherEnabled && !theme.isHolotape
+
+                Label {
+                    text: qsTr("Spine binding:")
+                    color: theme.muted
+                    font.pixelSize: 11
+                    Layout.preferredWidth: 110
+                }
+
+                UiButton {
+                    text: qsTr("Stitched Bands")
+                    highlighted: theme.spineStyle === "bands"
+                    flat: theme.spineStyle !== "bands"
+                    font.pixelSize: 11
+                    onClicked: backend.setSpineStyle("bands")
+                }
+
+                UiButton {
+                    text: qsTr("Brass Rings")
+                    highlighted: theme.spineStyle === "rings"
+                    flat: theme.spineStyle !== "rings"
+                    font.pixelSize: 11
+                    onClicked: backend.setSpineStyle("rings")
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+
+                Label {
+                    text: qsTr("Editor font:")
+                    color: theme.muted
+                    font.pixelSize: 11
+                    Layout.preferredWidth: 110
+                }
+
+                UiButton {
+                    text: qsTr("Auto")
+                    highlighted: theme.editorFontStyle === "auto"
+                    flat: theme.editorFontStyle !== "auto"
+                    font.pixelSize: 11
+                    onClicked: backend.setEditorFontStyle("auto")
+                }
+
+                UiButton {
+                    text: qsTr("Serif")
+                    highlighted: theme.editorFontStyle === "serif"
+                    flat: theme.editorFontStyle !== "serif"
+                    font.pixelSize: 11
+                    onClicked: backend.setEditorFontStyle("serif")
+                }
+
+                UiButton {
+                    text: qsTr("Mono")
+                    highlighted: theme.editorFontStyle === "mono"
+                    flat: theme.editorFontStyle !== "mono"
+                    font.pixelSize: 11
+                    onClicked: backend.setEditorFontStyle("mono")
+                }
+            }
+
+            UiSwitch {
+                visible: theme.leatherEnabled
+                enabled: theme.pageMode === "slate"
+                text: qsTr("Subtle CRT scanlines (Slate mode)")
+                checked: theme.scanlinesEnabled
+                onToggled: backend.setScanlinesEnabled(checked)
             }
 
             Rectangle { Layout.fillWidth: true; height: 1; color: theme.border }

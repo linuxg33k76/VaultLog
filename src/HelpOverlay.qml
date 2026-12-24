@@ -72,7 +72,7 @@ Rectangle {
                         { key: "Ctrl + F", desc: qsTr("Focus search bar") },
                         { key: "Ctrl + ,", desc: qsTr("Open Settings") },
                         { key: "F1 / ?", desc: qsTr("Show or hide this help") },
-                        { key: "Ctrl + Q / Q", desc: qsTr("Quit MyJournal") }
+                        { key: "Ctrl + Q / Q", desc: qsTr("Quit VaultLog") }
                     ]
                     delegate: RowLayout {
                         Layout.columnSpan: 2

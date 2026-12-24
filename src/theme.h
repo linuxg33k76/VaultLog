@@ -16,6 +16,12 @@ struct ThemeColors {
     QString foreground = "#D0DADC";
     QString muted = "#9ca4a5";
     QString border = "#292b38";
+    QString brown = "#7d5b28";
+    QString selection = "#113352";
+    QString red = "#ff5e57";
+    QString orange = "#ffa63b";
+    QString yellow = "#ffe055";
+    QString green = "#42f59e";
 };
 
 class Theme : public QObject {
@@ -33,6 +39,39 @@ class Theme : public QObject {
     Q_PROPERTY(QString muted READ muted NOTIFY changed)
     Q_PROPERTY(QString border READ border NOTIFY changed)
     Q_PROPERTY(int radius READ radius NOTIFY changed)
+
+    // Field Folio leather journal & CRT/Paper properties
+    Q_PROPERTY(bool leatherEnabled READ leatherEnabled WRITE setLeatherEnabled NOTIFY changed)
+    Q_PROPERTY(bool isHolotape READ isHolotape NOTIFY changed)
+    Q_PROPERTY(QString pageMode READ pageMode WRITE setPageMode NOTIFY changed)
+    Q_PROPERTY(bool isPaperMode READ isPaperMode NOTIFY changed)
+    Q_PROPERTY(QString spineStyle READ spineStyle WRITE setSpineStyle NOTIFY changed)
+    Q_PROPERTY(QString editorFontStyle READ editorFontStyle WRITE setEditorFontStyle NOTIFY changed)
+    Q_PROPERTY(bool scanlinesEnabled READ scanlinesEnabled WRITE setScanlinesEnabled NOTIFY changed)
+
+    Q_PROPERTY(QString leatherDark READ leatherDark NOTIFY changed)
+    Q_PROPERTY(QString leatherPocket READ leatherPocket NOTIFY changed)
+    Q_PROPERTY(QString leatherEdge READ leatherEdge NOTIFY changed)
+    Q_PROPERTY(QString stitchColor READ stitchColor NOTIFY changed)
+    Q_PROPERTY(QString brass READ brass NOTIFY changed)
+    Q_PROPERTY(QString brassHighlight READ brassHighlight NOTIFY changed)
+    Q_PROPERTY(QString brassShadow READ brassShadow NOTIFY changed)
+    Q_PROPERTY(QString warning READ warning NOTIFY changed)
+    Q_PROPERTY(QString danger READ danger NOTIFY changed)
+    Q_PROPERTY(QString success READ success NOTIFY changed)
+
+    Q_PROPERTY(QString pageBg READ pageBg NOTIFY changed)
+    Q_PROPERTY(QString pageSurface READ pageSurface NOTIFY changed)
+    Q_PROPERTY(QString pageInk READ pageInk NOTIFY changed)
+    Q_PROPERTY(QString pageMuted READ pageMuted NOTIFY changed)
+    Q_PROPERTY(QString pageBorder READ pageBorder NOTIFY changed)
+    Q_PROPERTY(QString pageRule READ pageRule NOTIFY changed)
+    Q_PROPERTY(QString pageMarginRule READ pageMarginRule NOTIFY changed)
+    Q_PROPERTY(QString pageAccent READ pageAccent NOTIFY changed)
+
+    Q_PROPERTY(QString uiFontFamily READ uiFontFamily NOTIFY changed)
+    Q_PROPERTY(QString editorFontFamily READ editorFontFamily NOTIFY changed)
+    Q_PROPERTY(QString titleFontFamily READ titleFontFamily NOTIFY changed)
 
 public:
     explicit Theme(const QString &currentDirectory = {}, QObject *parent = nullptr, const QString &hyprctl = {});
@@ -54,6 +93,43 @@ public:
     QString border() const { return m_colors.border; }
     int radius() const { return m_radius; }
 
+    bool leatherEnabled() const { return m_leatherEnabled; }
+    void setLeatherEnabled(bool enabled);
+    bool isHolotape() const { return m_preset == QLatin1String("holotape"); }
+    QString pageMode() const { return m_pageMode; }
+    void setPageMode(const QString &mode);
+    bool isPaperMode() const { return m_leatherEnabled && m_pageMode == QLatin1String("paper"); }
+    QString spineStyle() const { return m_spineStyle; }
+    void setSpineStyle(const QString &style);
+    QString editorFontStyle() const { return m_editorFontStyle; }
+    void setEditorFontStyle(const QString &style);
+    bool scanlinesEnabled() const { return m_scanlinesEnabled; }
+    void setScanlinesEnabled(bool enabled);
+
+    QString leatherDark() const;
+    QString leatherPocket() const;
+    QString leatherEdge() const;
+    QString stitchColor() const;
+    QString brass() const { return QStringLiteral("#c49a52"); }
+    QString brassHighlight() const { return QStringLiteral("#e5c583"); }
+    QString brassShadow() const { return QStringLiteral("#5c431c"); }
+    QString warning() const { return m_colors.orange; }
+    QString danger() const { return m_colors.red; }
+    QString success() const { return m_colors.green; }
+
+    QString pageBg() const;
+    QString pageSurface() const;
+    QString pageInk() const;
+    QString pageMuted() const;
+    QString pageBorder() const;
+    QString pageRule() const;
+    QString pageMarginRule() const;
+    QString pageAccent() const;
+
+    QString uiFontFamily() const { return QStringLiteral("JetBrainsMono Nerd Font"); }
+    QString editorFontFamily() const;
+    QString titleFontFamily() const;
+
     static QString readAccent(const QString &path);
     static ThemeColors readOmarchyColors(const QString &path);
     static ThemeColors presetColors(const QString &preset);
@@ -68,6 +144,11 @@ private:
     QString m_directory;
     QString m_preset = "omarchy";
     ThemeColors m_colors;
+    bool m_leatherEnabled = true;
+    QString m_pageMode = QStringLiteral("slate");
+    QString m_spineStyle = QStringLiteral("bands");
+    QString m_editorFontStyle = QStringLiteral("auto");
+    bool m_scanlinesEnabled = true;
     QFileSystemWatcher m_watcher;
     QTimer m_debounce;
     QString m_hyprctl;

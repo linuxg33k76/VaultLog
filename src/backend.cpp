@@ -60,8 +60,15 @@ Backend::Backend(Theme *theme, FilePicker *filePicker, const QString &settingsOr
     if (m_settings.contains("location/defaultLon"))
         m_defaultLongitude = m_settings.value("location/defaultLon").toDouble();
 
-    if (m_theme && m_settings.contains("ui/themePreset"))
-        m_theme->setPreset(m_settings.value("ui/themePreset").toString());
+    if (m_theme) {
+        if (m_settings.contains("ui/themePreset"))
+            m_theme->setPreset(m_settings.value("ui/themePreset").toString());
+        m_theme->setLeatherEnabled(m_settings.value("ui/leatherEnabled", true).toBool());
+        m_theme->setPageMode(m_settings.value("ui/pageMode", "slate").toString());
+        m_theme->setSpineStyle(m_settings.value("ui/spineStyle", "bands").toString());
+        m_theme->setEditorFontStyle(m_settings.value("ui/editorFontStyle", "auto").toString());
+        m_theme->setScanlinesEnabled(m_settings.value("ui/scanlinesEnabled", true).toBool());
+    }
 
     m_notifier.setReminder(m_reminderEnabled, m_reminderTime);
 
@@ -1030,7 +1037,7 @@ void Backend::fetchWeatherForEntry() {
 
 void Backend::sendTestNotification() {
     if (m_notifier.sendNotification(
-            tr("MyJournal Reminder"),
+            tr("VaultLog Reminder"),
             tr("Current streak: %1 days. Keep writing!").arg(m_streaks.currentStreak))) {
         setStatus(tr("Sent desktop notification."));
     }
@@ -1049,6 +1056,42 @@ void Backend::setThemePreset(const QString &preset) {
         return;
     m_theme->setPreset(preset);
     m_settings.setValue("ui/themePreset", m_theme->preset());
+}
+
+void Backend::setLeatherEnabled(bool enabled) {
+    if (!m_theme)
+        return;
+    m_theme->setLeatherEnabled(enabled);
+    m_settings.setValue("ui/leatherEnabled", m_theme->leatherEnabled());
+}
+
+void Backend::setPageMode(const QString &mode) {
+    if (!m_theme)
+        return;
+    m_theme->setPageMode(mode);
+    m_settings.setValue("ui/pageMode", m_theme->pageMode());
+    emit selectionChanged();
+}
+
+void Backend::setSpineStyle(const QString &style) {
+    if (!m_theme)
+        return;
+    m_theme->setSpineStyle(style);
+    m_settings.setValue("ui/spineStyle", m_theme->spineStyle());
+}
+
+void Backend::setEditorFontStyle(const QString &style) {
+    if (!m_theme)
+        return;
+    m_theme->setEditorFontStyle(style);
+    m_settings.setValue("ui/editorFontStyle", m_theme->editorFontStyle());
+}
+
+void Backend::setScanlinesEnabled(bool enabled) {
+    if (!m_theme)
+        return;
+    m_theme->setScanlinesEnabled(enabled);
+    m_settings.setValue("ui/scanlinesEnabled", m_theme->scanlinesEnabled());
 }
 
 void Backend::runAsyncImportExport(
@@ -1406,11 +1449,11 @@ QString Backend::previewHtmlForWidth(int maxImageWidth) const {
         return {};
     MarkdownPreviewTheme themeColors;
     if (m_theme) {
-        themeColors.foreground = QColor(m_theme->foreground());
-        themeColors.muted = QColor(m_theme->muted());
-        themeColors.accent = QColor(m_theme->accent());
-        themeColors.surfaceElevated = QColor(m_theme->surfaceElevated());
-        themeColors.border = QColor(m_theme->border());
+        themeColors.foreground = QColor(m_theme->pageInk());
+        themeColors.muted = QColor(m_theme->pageMuted());
+        themeColors.accent = QColor(m_theme->pageAccent());
+        themeColors.surfaceElevated = QColor(m_theme->pageSurface());
+        themeColors.border = QColor(m_theme->pageBorder());
     }
     const QString entryDirPath = m_current.filePath.isEmpty()
                                      ? QString()

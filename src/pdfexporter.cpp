@@ -113,8 +113,8 @@ bool PdfExporter::exportToPdf(const QList<JournalEntry> &entries,
     writer.setPageSize(QPageSize(QPageSize::Letter));
     writer.setPageMargins(QMarginsF(16, 16, 16, 16), QPageLayout::Millimeter);
     writer.setResolution(150);
-    writer.setTitle(documentTitle.isEmpty() ? QStringLiteral("MyJournal Export") : documentTitle);
-    writer.setCreator(QStringLiteral("MyJournal"));
+    writer.setTitle(documentTitle.isEmpty() ? QStringLiteral("VaultLog Export") : documentTitle);
+    writer.setCreator(QStringLiteral("VaultLog"));
 
     QTextDocument doc;
     MarkdownPreviewTheme printTheme;
@@ -125,7 +125,7 @@ bool PdfExporter::exportToPdf(const QList<JournalEntry> &entries,
     printTheme.border = QColor("#d5dbe5");
     printTheme.usePointUnits = true;
 
-    const QString safeTitle = htmlEscape(documentTitle.isEmpty() ? QStringLiteral("MyJournal") : documentTitle);
+    const QString safeTitle = htmlEscape(documentTitle.isEmpty() ? QStringLiteral("VaultLog") : documentTitle);
     const QString entryCountLabel = entries.size() == 1
                                         ? QObject::tr("1 entry")
                                         : QObject::tr("%1 entries").arg(entries.size());

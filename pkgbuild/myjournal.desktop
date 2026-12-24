@@ -1,7 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=MyJournal
+Name=VaultLog
 Comment=Markdown journaling app with streaks, weather, and moon phases
+Keywords=journal;diary;markdown;notes;vaultlog;myjournal;
 Exec=myjournal %f
 Icon=myjournal
 Terminal=false

@@ -25,9 +25,9 @@ Popup {
 
     background: Rectangle {
         color: theme.surface
-        border.color: theme.border
+        border.color: theme.leatherEnabled ? theme.leatherEdge : theme.border
         border.width: 1
-        radius: Math.max(theme.radius, 10)
+        radius: theme.leatherEnabled ? 5 : Math.max(theme.radius, 10)
     }
 
     contentItem: ColumnLayout {
@@ -37,6 +37,7 @@ Popup {
         Repeater {
             model: popup.items
             delegate: Item {
+                id: menuItemRoot
                 required property var modelData
                 readonly property bool isSep: modelData.action === "separator"
                 readonly property bool isEnabled: modelData.enabled !== false
@@ -49,17 +50,17 @@ Popup {
                     width: parent.width
                     height: 1
                     color: theme.border
-                    visible: parent.isSep
+                    visible: menuItemRoot.isSep
                 }
 
                 Rectangle {
                     anchors.fill: parent
-                    visible: !parent.isSep
-                    radius: Math.max(theme.radius, 6)
-                    color: (parent.isEnabled && rowHover.hovered)
-                           ? (modelData.destructive ? "#d85a4e" : theme.surfaceElevated)
+                    visible: !menuItemRoot.isSep
+                    radius: theme.leatherEnabled ? 4 : Math.max(theme.radius, 6)
+                    color: (menuItemRoot.isEnabled && rowHover.hovered)
+                           ? (menuItemRoot.modelData.destructive ? theme.danger : theme.surfaceElevated)
                            : "transparent"
-                    opacity: parent.isEnabled ? 1.0 : 0.4
+                    opacity: menuItemRoot.isEnabled ? 1.0 : 0.4
 
                     Text {
                         id: itemText
@@ -67,18 +68,19 @@ Popup {
                         anchors.leftMargin: 9
                         anchors.rightMargin: 9
                         verticalAlignment: Text.AlignVCenter
-                        text: modelData.text || ""
-                        color: (modelData.destructive && rowHover.hovered)
+                        text: menuItemRoot.modelData.text || ""
+                        color: (menuItemRoot.modelData.destructive && rowHover.hovered)
                                ? "white"
-                               : (modelData.destructive ? "#ff7a69" : theme.foreground)
+                               : (menuItemRoot.modelData.destructive ? theme.danger : theme.foreground)
                         font.pixelSize: 11
+                        font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
                     }
 
                     HoverHandler { id: rowHover }
                     TapHandler {
-                        enabled: parent.parent.isEnabled
+                        enabled: menuItemRoot.isEnabled
                         onTapped: {
-                            popup.actionTriggered(modelData.action);
+                            popup.actionTriggered(menuItemRoot.modelData.action);
                             popup.close();
                         }
                     }

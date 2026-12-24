@@ -192,6 +192,78 @@ private slots:
         QCOMPARE(omarchy.accent(), QString("#2b82d9"));
     }
 
+    void themeReadsOmarchyFullKeysAndFieldFolioModes()
+    {
+        QTemporaryDir dir;
+        QDir(dir.path()).mkpath("theme");
+        write(dir.path() + "/theme/colors.toml",
+              "mode = \"dark\"\n"
+              "accent = \"#2ec4ff\"\n"
+              "background = \"#040d16\"\n"
+              "dark_background = \"#030910\"\n"
+              "darker_background = \"#02060b\"\n"
+              "lighter_background = \"#0a1a2a\"\n"
+              "foreground = \"#7ce3ff\"\n"
+              "dark_foreground = \"#4fa1b8\"\n"
+              "brown = \"#7d5b28\"\n"
+              "selection = \"#113352\"\n");
+
+        Theme theme(dir.path());
+        QCOMPARE(theme.background(), QString("#040d16"));
+        QCOMPARE(theme.sidebarBg(), QString("#030910"));
+        QCOMPARE(theme.surfaceElevated(), QString("#0a1a2a"));
+        QVERIFY(QColor(theme.surface()).isValid());
+        QCOMPARE(theme.muted(), QString("#4fa1b8"));
+        QVERIFY(theme.leatherEnabled());
+        QCOMPARE(theme.pageMode(), QString("slate"));
+        QCOMPARE(theme.isPaperMode(), false);
+        QCOMPARE(theme.spineStyle(), QString("bands"));
+        QCOMPARE(theme.editorFontStyle(), QString("auto"));
+        QCOMPARE(theme.scanlinesEnabled(), true);
+
+        // Switching to paper mode flips page ink to dark ink on warm paper
+        theme.setPageMode("paper");
+        QCOMPARE(theme.isPaperMode(), true);
+        QVERIFY(QColor(theme.pageBg()).lightness() > QColor(theme.pageInk()).lightness());
+        QCOMPARE(theme.editorFontFamily(), QString("Liberation Serif"));
+
+        theme.setSpineStyle("rings");
+        QCOMPARE(theme.spineStyle(), QString("rings"));
+
+        theme.setEditorFontStyle("mono");
+        QCOMPARE(theme.editorFontStyle(), QString("mono"));
+        QCOMPARE(theme.editorFontFamily(), QString("iA Writer Mono S"));
+
+        theme.setEditorFontStyle("serif");
+        QCOMPARE(theme.editorFontFamily(), QString("Liberation Serif"));
+
+        theme.setScanlinesEnabled(false);
+        QCOMPARE(theme.scanlinesEnabled(), false);
+
+        // Field Folio preset works standalone
+        theme.setPreset("field-folio");
+        QVERIFY(theme.isDark());
+        QVERIFY(!theme.isHolotape());
+        QVERIFY(theme.availablePresets().contains("field-folio"));
+        QVERIFY(!theme.brass().isEmpty());
+
+        // Holotape preset activates cassette deck theme with amber accent & phosphor foreground
+        theme.setPreset("holotape");
+        QVERIFY(theme.isDark());
+        QVERIFY(theme.isHolotape());
+        QVERIFY(theme.availablePresets().contains("holotape"));
+        QCOMPARE(theme.accent(), QString("#e5a93c"));
+        QCOMPARE(theme.foreground(), QString("#b9f2c8"));
+
+        // Switch back to field-folio before testing leather toggle
+        theme.setPreset("field-folio");
+        theme.setPageMode("paper");
+        // Disabling leather turns off paper mode override
+        theme.setLeatherEnabled(false);
+        QCOMPARE(theme.isPaperMode(), false);
+        QCOMPARE(theme.pageBg(), theme.background());
+    }
+
     void themeFollowsHyprlandRounding()
     {
         QTemporaryDir dir;

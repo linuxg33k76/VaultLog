@@ -10,8 +10,8 @@ ApplicationWindow {
     minimumWidth: 360
     minimumHeight: 320
     visible: true
-    title: "MyJournal"
-    color: theme.background
+    title: "VaultLog"
+    color: (theme.leatherEnabled || theme.isHolotape) ? Qt.darker(theme.leatherDark, 1.35) : theme.background
 
     Material.theme: theme.isDark ? Material.Dark : Material.Light
     Material.accent: theme.accent
@@ -297,66 +297,153 @@ ApplicationWindow {
             contentWidth: Math.max(width, 1080)
             contentHeight: Math.max(height, 520)
 
-            RowLayout {
+            Item {
                 id: workspaceRoot
                 width: mainScroll.contentWidth
                 height: mainScroll.contentHeight
-                spacing: 0
+
+                // Outer stitched leather journal cover frame (or Holotape cassette chassis)
+                LeatherSurface {
+                    anchors.fill: parent
+                    anchors.margins: 2
+                    visible: theme.leatherEnabled && !theme.isHolotape
+                    baseColor: theme.leatherDark
+                    edgeColor: theme.leatherEdge
+                    stitchColor: theme.stitchColor
+                    cornerRadius: 12
+                    stitchInset: 5
+                    showGrain: true
+                    showStitching: true
+                    showBrassCorners: true
+                }
+
+                HolotapeSurface {
+                    anchors.fill: parent
+                    anchors.margins: 2
+                    visible: theme.isHolotape
+                    baseColor: theme.leatherDark
+                    edgeColor: theme.leatherEdge
+                    labelColor: theme.accent
+                    cornerRadius: 8
+                    showLabelStripe: true
+                    showScrews: true
+                    showRibs: true
+                }
+
+                // Inner 3-pane journal spread
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.margins: (theme.leatherEnabled || theme.isHolotape) ? 11 : 0
+                    spacing: 0
 
             // =========================================================
-            // PANE 1: LEFT SIDEBAR (Journals, Streaks, Filters, Tags)
+            // PANE 1: LEFT SIDEBAR (Leather Pocket / Holotape Deck)
             // =========================================================
-            Rectangle {
-                Layout.preferredWidth: 235
+            Item {
+                Layout.preferredWidth: 232
                 Layout.fillHeight: true
-                color: theme.sidebarBg
+
+                LeatherSurface {
+                    anchors.fill: parent
+                    visible: theme.leatherEnabled && !theme.isHolotape
+                    baseColor: theme.leatherPocket
+                    edgeColor: theme.leatherEdge
+                    stitchColor: theme.stitchColor
+                    cornerRadius: 8
+                    stitchInset: 4
+                    showGrain: true
+                    showStitching: true
+                    showBrassCorners: false
+                }
+
+                HolotapeSurface {
+                    anchors.fill: parent
+                    visible: theme.isHolotape
+                    baseColor: theme.leatherPocket
+                    edgeColor: theme.leatherEdge
+                    labelColor: theme.accent
+                    cornerRadius: 6
+                    showLabelStripe: false
+                    showScrews: true
+                    showRibs: true
+                }
+
+                Rectangle {
+                    anchors.fill: parent
+                    visible: !theme.leatherEnabled && !theme.isHolotape
+                    color: theme.sidebarBg
+                }
 
                 ColumnLayout {
                     anchors.fill: parent
-                    anchors.margins: 12
-                    spacing: 10
+                    anchors.margins: theme.leatherEnabled ? 13 : 12
+                    spacing: 9
 
-                    // Header + New Entry button
+                    // Header + Brand badge
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 8
 
                         Rectangle {
-                            width: 24
-                            height: 24
-                            radius: Math.max(theme.radius, 7)
+                            width: 26
+                            height: 26
+                            radius: theme.leatherEnabled ? 5 : Math.max(theme.radius, 7)
                             color: theme.accent
+                            border.width: theme.leatherEnabled ? 1 : 0
+                            border.color: theme.brassHighlight
                             Text {
                                 anchors.centerIn: parent
-                                text: "M"
+                                text: "V"
+                                font.family: theme.uiFontFamily
                                 color: theme.accentForeground
                                 font.bold: true
                                 font.pixelSize: 13
                             }
                         }
 
-                        Text {
+                        ColumnLayout {
                             Layout.fillWidth: true
-                            text: "MyJournal"
-                            color: theme.foreground
-                            font.pixelSize: 15
-                            font.bold: true
+                            spacing: 0
+
+                            Text {
+                                Layout.fillWidth: true
+                                text: (theme.leatherEnabled || theme.isHolotape) ? "VAULTLOG" : "VaultLog"
+                                font.family: (theme.leatherEnabled || theme.isHolotape) ? theme.uiFontFamily : ""
+                                font.letterSpacing: (theme.leatherEnabled || theme.isHolotape) ? 1.1 : 0
+                                color: theme.foreground
+                                font.pixelSize: 13
+                                font.bold: true
+                            }
+                            Text {
+                                visible: theme.leatherEnabled || theme.isHolotape
+                                text: theme.isHolotape ? "HOLOTAPE // DECK-01" : "FIELD FOLIO // LOGBOOK"
+                                font.family: theme.uiFontFamily
+                                font.letterSpacing: 0.7
+                                color: theme.muted
+                                font.pixelSize: 8
+                            }
                         }
                     }
 
                     Rectangle {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 32
-                        radius: Math.max(theme.radius, 8)
-                        color: newEntryHover.hovered ? Qt.lighter(theme.accent, 1.07) : theme.accent
+                        Layout.preferredHeight: 30
+                        radius: theme.leatherEnabled ? 4 : Math.max(theme.radius, 8)
+                        color: newEntryHover.hovered ? theme.accent : (theme.leatherEnabled ? "transparent" : theme.accent)
+                        border.width: theme.leatherEnabled ? 1 : 0
+                        border.color: theme.accent
 
                         HoverHandler { id: newEntryHover }
 
                         Text {
                             anchors.centerIn: parent
-                            text: qsTr("+ New Entry")
-                            color: theme.accentForeground
-                            font.pixelSize: 12
+                            text: theme.isHolotape
+                                  ? qsTr("[ + REC LOG ]")
+                                  : (theme.leatherEnabled ? qsTr("[ + NEW LOG ]") : qsTr("+ New Entry"))
+                            font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
+                            font.letterSpacing: theme.leatherEnabled ? 0.9 : 0
+                            color: (newEntryHover.hovered || !theme.leatherEnabled) ? theme.accentForeground : theme.accent
+                            font.pixelSize: 11
                             font.bold: true
                         }
 
@@ -368,13 +455,13 @@ ApplicationWindow {
                         }
                     }
 
-                    // Streak card
+                    // Streak card (stamped field dog-tag card)
                     Rectangle {
                         Layout.fillWidth: true
                         Layout.preferredHeight: streakCol.implicitHeight + 16
-                        radius: Math.max(theme.radius, 10)
-                        color: theme.surface
-                        border.color: theme.border
+                        radius: theme.leatherEnabled ? 6 : Math.max(theme.radius, 10)
+                        color: theme.leatherEnabled ? Qt.rgba(0, 0, 0, 0.28) : theme.surface
+                        border.color: theme.leatherEnabled ? theme.leatherEdge : theme.border
                         border.width: 1
 
                         ColumnLayout {
@@ -386,23 +473,27 @@ ApplicationWindow {
                             RowLayout {
                                 Layout.fillWidth: true
                                 Text {
-                                    text: "🔥 " + qsTr("%n days", "", backend.currentStreak)
+                                    text: (theme.leatherEnabled ? "★ " : "🔥 ") + qsTr("%n days", "", backend.currentStreak).toUpperCase()
+                                    font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
+                                    font.letterSpacing: theme.leatherEnabled ? 0.6 : 0
                                     color: theme.foreground
-                                    font.pixelSize: 14
+                                    font.pixelSize: 12
                                     font.bold: true
                                 }
                                 Item { Layout.fillWidth: true }
                                 Rectangle {
                                     width: todayLabel.implicitWidth + 10
-                                    height: 18
-                                    radius: Math.max(theme.radius, 6)
+                                    height: 17
+                                    radius: theme.leatherEnabled ? 3 : Math.max(theme.radius, 6)
                                     color: backend.journaledToday ? theme.accent : theme.surfaceElevated
                                     Text {
                                         id: todayLabel
                                         anchors.centerIn: parent
-                                        text: backend.journaledToday ? qsTr("Today ✓") : qsTr("Today")
+                                        text: backend.journaledToday ? qsTr("TODAY ✓") : qsTr("TODAY")
+                                        font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
+                                        font.letterSpacing: theme.leatherEnabled ? 0.5 : 0
                                         color: backend.journaledToday ? theme.accentForeground : theme.muted
-                                        font.pixelSize: 10
+                                        font.pixelSize: 9
                                         font.bold: true
                                     }
                                 }
@@ -445,8 +536,10 @@ ApplicationWindow {
 
                             // Quick Views
                             Text {
-                                text: qsTr("VIEWS")
-                                color: theme.muted
+                                text: theme.leatherEnabled ? qsTr("[ VIEWS ]") : qsTr("VIEWS")
+                                font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
+                                font.letterSpacing: theme.leatherEnabled ? 0.9 : 0
+                                color: theme.leatherEnabled ? theme.brass : theme.muted
                                 font.pixelSize: 10
                                 font.bold: true
                                 Layout.topMargin: 4
@@ -529,8 +622,10 @@ ApplicationWindow {
                                 Layout.topMargin: 10
                                 Text {
                                     Layout.fillWidth: true
-                                    text: qsTr("JOURNALS")
-                                    color: theme.muted
+                                    text: theme.leatherEnabled ? qsTr("[ JOURNALS ]") : qsTr("JOURNALS")
+                                    font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
+                                    font.letterSpacing: theme.leatherEnabled ? 0.9 : 0
+                                    color: theme.leatherEnabled ? theme.brass : theme.muted
                                     font.pixelSize: 10
                                     font.bold: true
                                 }
@@ -633,8 +728,10 @@ ApplicationWindow {
                                 visible: backend.allTags.length > 0
                                 Text {
                                     Layout.fillWidth: true
-                                    text: qsTr("TAGS")
-                                    color: theme.muted
+                                    text: theme.leatherEnabled ? qsTr("[ TAGS ]") : qsTr("TAGS")
+                                    font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
+                                    font.letterSpacing: theme.leatherEnabled ? 0.9 : 0
+                                    color: theme.leatherEnabled ? theme.brass : theme.muted
                                     font.pixelSize: 10
                                     font.bold: true
                                 }
@@ -746,41 +843,86 @@ ApplicationWindow {
                 }
             }
 
-            Rectangle { Layout.preferredWidth: 1; Layout.fillHeight: true; color: theme.border }
+            Rectangle {
+                Layout.preferredWidth: theme.leatherEnabled ? 8 : 1
+                Layout.fillHeight: true
+                color: theme.leatherEnabled ? "transparent" : theme.border
+            }
 
             // =========================================================
-            // PANE 2: MIDDLE TIMELINE LIST
+            // PANE 2: MIDDLE TIMELINE LIST (Index Page)
             // =========================================================
             Rectangle {
                 Layout.preferredWidth: 315
                 Layout.fillHeight: true
-                color: theme.background
+                color: theme.pageBg
+                radius: theme.leatherEnabled ? 6 : 0
+                clip: true
+
+                ScanlineOverlay {
+                    anchors.fill: parent
+                    active: (theme.leatherEnabled || theme.isHolotape) && !theme.isPaperMode && theme.scanlinesEnabled
+                    z: 30
+                }
 
                 ColumnLayout {
                     anchors.fill: parent
                     spacing: 0
 
+                    // Page header micro-strip
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 22
+                        visible: theme.leatherEnabled
+                        color: theme.isPaperMode ? Qt.darker(theme.pageBg, 1.04) : Qt.rgba(0, 0, 0, 0.25)
+
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: 10
+                            anchors.rightMargin: 10
+                            Text {
+                                Layout.fillWidth: true
+                                text: qsTr("[ LOG INDEX // %1 ]").arg(backend.activeJournal !== "" ? backend.activeJournal.toUpperCase() : qsTr("ALL"))
+                                font.family: theme.uiFontFamily
+                                font.letterSpacing: 0.7
+                                color: theme.pageMuted
+                                font.pixelSize: 9
+                                font.bold: true
+                                elide: Text.ElideRight
+                            }
+                            Text {
+                                text: qsTr("%1 REC").arg(backend.entries.length)
+                                font.family: theme.uiFontFamily
+                                font.letterSpacing: 0.5
+                                color: theme.pageAccent
+                                font.pixelSize: 9
+                                font.bold: true
+                            }
+                        }
+                    }
+
                     // Search bar
                     Item {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 48
+                        Layout.preferredHeight: 46
 
                         UiTextField {
                             id: searchField
                             anchors.fill: parent
-                            anchors.margins: 9
+                            anchors.margins: 8
+                            pageSurfaceStyle: true
                             placeholderText: qsTr("Search entries, #tags, weather...")
                             text: backend.searchQuery
                             onTextChanged: backend.setSearchQuery(text)
-                            font.pixelSize: 12
+                            font.pixelSize: 11
                         }
                     }
 
                     // Active filter summary
                     Rectangle {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 28
-                        color: theme.surface
+                        Layout.preferredHeight: 26
+                        color: theme.pageSurface
                         visible: backend.tagFilter !== "" || backend.quickFilter !== "all" || backend.activeJournal !== ""
 
                         RowLayout {
@@ -796,21 +938,23 @@ ApplicationWindow {
                                     if (backend.tagFilter !== "") parts.push("#" + backend.tagFilter);
                                     return qsTr("Filtered: %1 (%2)").arg(parts.join(" · ")).arg(backend.entries.length);
                                 }
-                                color: theme.muted
-                                font.pixelSize: 11
+                                color: theme.pageMuted
+                                font.pixelSize: 10
+                                font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
                                 elide: Text.ElideRight
                             }
                             Text {
                                 text: qsTr("clear")
-                                color: theme.accent
-                                font.pixelSize: 11
+                                color: theme.pageAccent
+                                font.pixelSize: 10
                                 font.bold: true
+                                font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
                                 TapHandler { onTapped: backend.clearAllFilters() }
                             }
                         }
                     }
 
-                    Rectangle { Layout.fillWidth: true; height: 1; color: theme.border }
+                    Rectangle { Layout.fillWidth: true; height: 1; color: theme.pageBorder }
 
                     Item {
                         Layout.fillWidth: true
@@ -871,15 +1015,38 @@ ApplicationWindow {
                 }
             }
 
-            Rectangle { Layout.preferredWidth: 1; Layout.fillHeight: true; color: theme.border }
+            // Spine binding (or Holotape cassette reel window) between Log Index page & Active Entry page
+            SpineBinding {
+                Layout.preferredWidth: 22
+                Layout.fillHeight: true
+                visible: theme.leatherEnabled || theme.isHolotape
+                spineStyle: theme.spineStyle
+                journaledToday: backend.journaledToday
+                z: 4
+            }
+
+            Rectangle {
+                Layout.preferredWidth: 1
+                Layout.fillHeight: true
+                visible: !theme.leatherEnabled && !theme.isHolotape
+                color: theme.border
+            }
 
             // =========================================================
-            // PANE 3: ENTRY EDITOR / PREVIEW / MAP WORKSPACE
+            // PANE 3: ENTRY EDITOR / PREVIEW / MAP WORKSPACE (Entry Page)
             // =========================================================
             Rectangle {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                color: theme.background
+                color: theme.pageBg
+                radius: theme.leatherEnabled ? 6 : 0
+                clip: true
+
+                ScanlineOverlay {
+                    anchors.fill: parent
+                    active: (theme.leatherEnabled || theme.isHolotape) && !theme.isPaperMode && theme.scanlinesEnabled
+                    z: 30
+                }
 
                 MapView {
                     anchors.fill: parent
@@ -898,16 +1065,19 @@ ApplicationWindow {
 
                     Text {
                         Layout.alignment: Qt.AlignHCenter
-                        text: qsTr("Start Today's Page")
-                        color: theme.foreground
-                        font.pixelSize: 22
+                        text: theme.leatherEnabled ? qsTr("[ READY TO LOG ]") : qsTr("Start Today's Page")
+                        font.family: theme.titleFontFamily
+                        font.letterSpacing: theme.leatherEnabled ? 1.0 : 0
+                        color: theme.pageInk
+                        font.pixelSize: 20
                         font.bold: true
                     }
                     Text {
                         Layout.alignment: Qt.AlignHCenter
                         text: qsTr("Entries are saved as clean Markdown files in %1").arg(backend.dataRoot)
-                        color: theme.muted
-                        font.pixelSize: 12
+                        color: theme.pageMuted
+                        font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
+                        font.pixelSize: 11
                     }
                     UiButton {
                         Layout.alignment: Qt.AlignHCenter
@@ -925,11 +1095,31 @@ ApplicationWindow {
                     spacing: 0
                     visible: win.workspaceMode === "editor" && backend.hasSelection
 
-                    // Top Metadata Bar
+                    // Top Metadata Bar (RobCo Telemetry Plate)
                     Rectangle {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 44
-                        color: theme.surface
+                        Layout.preferredHeight: 46
+                        color: theme.leatherEnabled ? theme.leatherPocket : theme.surface
+                        border.width: theme.leatherEnabled ? 1 : 0
+                        border.color: theme.leatherEdge
+
+                        // Subtle corner rivets on leather telemetry plate
+                        Repeater {
+                            model: theme.leatherEnabled ? [
+                                { rx: 4, ry: 4 }, { rx: -7, ry: 4 },
+                                { rx: 4, ry: -7 }, { rx: -7, ry: -7 }
+                            ] : []
+                            delegate: Rectangle {
+                                required property var modelData
+                                x: modelData.rx >= 0 ? modelData.rx : parent.width + modelData.rx
+                                y: modelData.ry >= 0 ? modelData.ry : parent.height + modelData.ry
+                                width: 3
+                                height: 3
+                                radius: 1.5
+                                color: theme.brass
+                                opacity: 0.85
+                            }
+                        }
 
                         RowLayout {
                             anchors.fill: parent
@@ -939,46 +1129,54 @@ ApplicationWindow {
 
                             // Date / Time chip
                             Rectangle {
-                                Layout.preferredHeight: 26
-                                Layout.preferredWidth: dateChipText.implicitWidth + 14
-                                radius: Math.max(theme.radius, 7)
-                                color: theme.surfaceElevated
+                                Layout.preferredHeight: 25
+                                Layout.preferredWidth: dateChipText.implicitWidth + 12
+                                radius: theme.leatherEnabled ? 3 : Math.max(theme.radius, 7)
+                                color: theme.leatherEnabled ? Qt.rgba(0, 0, 0, 0.30) : theme.surfaceElevated
+                                border.width: theme.leatherEnabled ? 1 : 0
+                                border.color: theme.leatherEdge
 
                                 Text {
                                     id: dateChipText
                                     anchors.centerIn: parent
-                                    text: "📅 " + backend.selectedDateInput + "  " + backend.selectedTimeInput
+                                    text: "📅 " + backend.selectedDateInput + " " + backend.selectedTimeInput
+                                    font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
                                     color: theme.foreground
-                                    font.pixelSize: 11
+                                    font.pixelSize: 10
                                 }
                                 TapHandler { onTapped: metadataDialog.open() }
                             }
 
                             // Moon Phase chip
                             Rectangle {
-                                Layout.preferredHeight: 26
-                                Layout.preferredWidth: moonChipText.implicitWidth + 14
-                                radius: Math.max(theme.radius, 7)
-                                color: theme.surfaceElevated
+                                Layout.preferredHeight: 25
+                                Layout.preferredWidth: moonChipText.implicitWidth + 12
+                                radius: theme.leatherEnabled ? 3 : Math.max(theme.radius, 7)
+                                color: theme.leatherEnabled ? Qt.rgba(0, 0, 0, 0.30) : theme.surfaceElevated
+                                border.width: theme.leatherEnabled ? 1 : 0
+                                border.color: theme.leatherEdge
 
                                 Text {
                                     id: moonChipText
                                     anchors.centerIn: parent
                                     text: backend.selectedMoonEmoji + " " + backend.selectedMoonPhase
+                                    font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
                                     color: theme.foreground
-                                    font.pixelSize: 11
+                                    font.pixelSize: 10
                                 }
                                 TapHandler { onTapped: metadataDialog.open() }
                             }
 
                             // Weather chip
                             Rectangle {
-                                Layout.preferredHeight: 26
+                                Layout.preferredHeight: 25
                                 Layout.preferredWidth: Math.min(118, weatherChipText.implicitWidth + 12)
                                 Layout.minimumWidth: 55
                                 Layout.maximumWidth: 118
-                                radius: Math.max(theme.radius, 7)
-                                color: theme.surfaceElevated
+                                radius: theme.leatherEnabled ? 3 : Math.max(theme.radius, 7)
+                                color: theme.leatherEnabled ? Qt.rgba(0, 0, 0, 0.30) : theme.surfaceElevated
+                                border.width: theme.leatherEnabled ? 1 : 0
+                                border.color: theme.leatherEdge
 
                                 Text {
                                     id: weatherChipText
@@ -986,9 +1184,10 @@ ApplicationWindow {
                                     anchors.leftMargin: 6
                                     anchors.rightMargin: 6
                                     verticalAlignment: Text.AlignVCenter
-                                    text: backend.selectedWeather !== "" ? backend.selectedWeather : qsTr("+ Weather")
+                                    text: backend.selectedWeather !== "" ? backend.selectedWeather : qsTr("+ WX")
+                                    font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
                                     color: backend.selectedWeather !== "" ? theme.foreground : theme.muted
-                                    font.pixelSize: 11
+                                    font.pixelSize: 10
                                     elide: Text.ElideRight
                                 }
                                 TapHandler {
@@ -1008,9 +1207,11 @@ ApplicationWindow {
                                 Layout.preferredWidth: Math.min(130, locChipText.implicitWidth + 12)
                                 Layout.minimumWidth: 55
                                 Layout.maximumWidth: 130
-                                Layout.preferredHeight: 26
-                                radius: Math.max(theme.radius, 7)
-                                color: theme.surfaceElevated
+                                Layout.preferredHeight: 25
+                                radius: theme.leatherEnabled ? 3 : Math.max(theme.radius, 7)
+                                color: theme.leatherEnabled ? Qt.rgba(0, 0, 0, 0.30) : theme.surfaceElevated
+                                border.width: theme.leatherEnabled ? 1 : 0
+                                border.color: theme.leatherEdge
 
                                 Text {
                                     id: locChipText
@@ -1018,9 +1219,10 @@ ApplicationWindow {
                                     anchors.leftMargin: 6
                                     anchors.rightMargin: 6
                                     verticalAlignment: Text.AlignVCenter
-                                    text: backend.selectedLocation !== "" ? ("📍 " + backend.selectedLocation) : qsTr("+ Location")
+                                    text: backend.selectedLocation !== "" ? ("📍 " + backend.selectedLocation) : qsTr("+ LOC")
+                                    font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
                                     color: backend.selectedLocation !== "" ? theme.foreground : theme.muted
-                                    font.pixelSize: 11
+                                    font.pixelSize: 10
                                     elide: Text.ElideRight
                                 }
                                 TapHandler { onTapped: locationQuickMenu.popup(locChip, 0, locChip.height + 4) }
@@ -1061,12 +1263,14 @@ ApplicationWindow {
 
                             Item { Layout.fillWidth: true }
 
-                            // View Mode Switcher (segmented pill)
+                            // View Mode Switcher (PipMark-style stepped tabs)
                             Rectangle {
                                 Layout.preferredWidth: modeRow.implicitWidth + 4
                                 Layout.preferredHeight: 26
-                                radius: Math.max(theme.radius, 8)
-                                color: theme.surfaceElevated
+                                radius: theme.leatherEnabled ? 3 : Math.max(theme.radius, 8)
+                                color: theme.leatherEnabled ? Qt.rgba(0, 0, 0, 0.30) : theme.surfaceElevated
+                                border.width: theme.leatherEnabled ? 1 : 0
+                                border.color: theme.leatherEdge
 
                                 Row {
                                     id: modeRow
@@ -1074,22 +1278,24 @@ ApplicationWindow {
                                     spacing: 2
                                     Repeater {
                                         model: [
-                                            { id: "edit", label: qsTr("Edit") },
-                                            { id: "split", label: qsTr("Split") },
-                                            { id: "preview", label: qsTr("Preview") }
+                                            { id: "edit", label: theme.leatherEnabled ? qsTr("EDIT") : qsTr("Edit") },
+                                            { id: "split", label: theme.leatherEnabled ? qsTr("SPLIT") : qsTr("Split") },
+                                            { id: "preview", label: theme.leatherEnabled ? qsTr("VIEW") : qsTr("Preview") }
                                         ]
                                         delegate: Rectangle {
                                             width: modeLbl.implicitWidth + 12
                                             height: 22
-                                            radius: Math.max(theme.radius, 6)
+                                            radius: theme.leatherEnabled ? 2 : Math.max(theme.radius, 6)
                                             color: win.viewMode === modelData.id ? theme.accent : "transparent"
 
                                             Text {
                                                 id: modeLbl
                                                 anchors.centerIn: parent
                                                 text: modelData.label
+                                                font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
+                                                font.letterSpacing: theme.leatherEnabled ? 0.6 : 0
                                                 color: win.viewMode === modelData.id ? theme.accentForeground : theme.foreground
-                                                font.pixelSize: 11
+                                                font.pixelSize: 10
                                                 font.bold: win.viewMode === modelData.id
                                             }
                                             TapHandler { onTapped: win.viewMode = modelData.id }
@@ -1152,9 +1358,10 @@ ApplicationWindow {
                                 id: titleField
                                 anchors.fill: parent
                                 text: backend.selectedTitle
-                                font.pixelSize: 21
+                                font.family: theme.titleFontFamily
+                                font.pixelSize: 20
                                 font.bold: true
-                                color: theme.foreground
+                                color: theme.pageInk
                                 selectionColor: theme.accent
                                 selectedTextColor: theme.accentForeground
                                 verticalAlignment: TextInput.AlignVCenter
@@ -1165,8 +1372,9 @@ ApplicationWindow {
                             Text {
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: qsTr("Entry title...")
-                                color: theme.muted
-                                font.pixelSize: 21
+                                font.family: theme.titleFontFamily
+                                color: theme.pageMuted
+                                font.pixelSize: 20
                                 font.bold: true
                                 visible: titleField.text === ""
                             }
@@ -1181,8 +1389,10 @@ ApplicationWindow {
                                 delegate: Rectangle {
                                     width: tagRow.implicitWidth + 14
                                     height: 22
-                                    radius: Math.max(theme.radius, 7)
-                                    color: theme.surfaceElevated
+                                    radius: theme.leatherEnabled ? 4 : Math.max(theme.radius, 7)
+                                    color: theme.pageSurface
+                                    border.width: 1
+                                    border.color: theme.pageBorder
 
                                     RowLayout {
                                         id: tagRow
@@ -1190,13 +1400,14 @@ ApplicationWindow {
                                         spacing: 6
                                         Text {
                                             text: "#" + modelData
-                                            color: theme.accent
-                                            font.pixelSize: 11
+                                            font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
+                                            color: theme.pageAccent
+                                            font.pixelSize: 10
                                         }
                                         Text {
                                             text: "×"
-                                            color: theme.muted
-                                            font.pixelSize: 12
+                                            color: theme.pageMuted
+                                            font.pixelSize: 11
                                             TapHandler { onTapped: backend.removeTag(modelData) }
                                         }
                                     }
@@ -1206,9 +1417,9 @@ ApplicationWindow {
                             Rectangle {
                                 width: 92
                                 height: 22
-                                radius: Math.max(theme.radius, 7)
+                                radius: theme.leatherEnabled ? 4 : Math.max(theme.radius, 7)
                                 color: "transparent"
-                                border.color: theme.border
+                                border.color: theme.pageBorder
                                 border.width: 1
 
                                 TextInput {
@@ -1217,8 +1428,9 @@ ApplicationWindow {
                                     anchors.leftMargin: 8
                                     anchors.rightMargin: 8
                                     verticalAlignment: TextInput.AlignVCenter
-                                    font.pixelSize: 11
-                                    color: theme.foreground
+                                    font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
+                                    font.pixelSize: 10
+                                    color: theme.pageInk
                                     selectionColor: theme.accent
                                     selectedTextColor: theme.accentForeground
                                     clip: true
@@ -1233,14 +1445,15 @@ ApplicationWindow {
                                     anchors.left: parent.left
                                     anchors.leftMargin: 8
                                     text: qsTr("+ tag")
-                                    color: theme.muted
-                                    font.pixelSize: 11
+                                    font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
+                                    color: theme.pageMuted
+                                    font.pixelSize: 10
                                     visible: newTagField.text === ""
                                 }
                             }
                         }
 
-                        // Assets strip (thumbnails + PDFs)
+                        // Assets strip (polaroid-framed thumbnails + PDFs)
                         Flow {
                             Layout.fillWidth: true
                             spacing: 8
@@ -1249,16 +1462,22 @@ ApplicationWindow {
                             Repeater {
                                 model: backend.selectedAssets
                                 delegate: Rectangle {
-                                    width: modelData.isPdf ? pdfRow.implicitWidth + 16 : 76
-                                    height: modelData.isPdf ? 26 : 56
-                                    radius: Math.max(theme.radius, 8)
-                                    color: theme.surfaceElevated
-                                    border.color: theme.border
-                                    border.width: 1
+                                    width: modelData.isPdf ? pdfRow.implicitWidth + 16 : 78
+                                    height: modelData.isPdf ? 26 : 58
+                                    radius: modelData.isPdf ? (theme.leatherEnabled ? 4 : Math.max(theme.radius, 8)) : 3
+                                    color: modelData.isPdf
+                                           ? theme.pageSurface
+                                           : (theme.isPaperMode ? "#faf4e8" : theme.surfaceElevated)
+                                    border.color: assetHover.hovered ? theme.accent : (theme.isPaperMode ? "#c7b796" : theme.pageBorder)
+                                    border.width: modelData.isPdf ? 1 : 2
+                                    rotation: (!modelData.isPdf && theme.leatherEnabled) ? -1.0 : 0
                                     clip: true
+
+                                    HoverHandler { id: assetHover }
 
                                     Image {
                                         anchors.fill: parent
+                                        anchors.margins: 2
                                         visible: !modelData.isPdf
                                         source: modelData.fileUrl
                                         fillMode: Image.PreserveAspectCrop
@@ -1272,8 +1491,9 @@ ApplicationWindow {
                                         spacing: 4
                                         Text {
                                             text: "📄 " + modelData.fileName
-                                            color: theme.foreground
-                                            font.pixelSize: 11
+                                            font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
+                                            color: theme.pageInk
+                                            font.pixelSize: 10
                                         }
                                     }
 
@@ -1283,7 +1503,7 @@ ApplicationWindow {
                         }
                     }
 
-                    Rectangle { Layout.fillWidth: true; height: 1; color: theme.border }
+                    Rectangle { Layout.fillWidth: true; height: 1; color: theme.pageBorder }
 
                     // Main Editor / Split / Preview Workspace with Drag & Drop
                     Item {
@@ -1310,6 +1530,14 @@ ApplicationWindow {
                                 Layout.fillHeight: true
                                 visible: win.viewMode === "edit" || win.viewMode === "split"
 
+                                RuledPageOverlay {
+                                    anchors.fill: parent
+                                    active: theme.isPaperMode
+                                    marginX: 12
+                                    topOffset: 36
+                                    lineStep: 23
+                                }
+
                                 Flickable {
                                     id: editorScroll
                                     anchors.fill: parent
@@ -1324,10 +1552,11 @@ ApplicationWindow {
                                     height: Math.max(editorScroll.height, contentHeight + topPadding + bottomPadding)
                                     text: backend.selectedBody
                                     wrapMode: TextEdit.Wrap
-                                    color: theme.foreground
+                                    color: theme.pageInk
                                     selectionColor: theme.accent
                                     selectedTextColor: theme.accentForeground
-                                    font.pixelSize: 14
+                                    font.family: theme.editorFontFamily
+                                    font.pixelSize: theme.isPaperMode ? 14 : 13
                                     padding: 18
                                     rightPadding: 22
                                     background: null
@@ -1365,8 +1594,9 @@ ApplicationWindow {
                                             x: 18
                                             y: 18
                                             text: qsTr("Write your thoughts in Markdown... Right-click to format or Ctrl+V to paste images.")
-                                            color: theme.muted
-                                            font.pixelSize: 14
+                                            color: theme.pageMuted
+                                            font.family: theme.editorFontFamily
+                                            font.pixelSize: 13
                                             visible: bodyEditor.text === ""
                                         }
                                     }
@@ -1384,7 +1614,7 @@ ApplicationWindow {
                             Rectangle {
                                 Layout.preferredWidth: 1
                                 Layout.fillHeight: true
-                                color: theme.border
+                                color: theme.pageBorder
                                 visible: win.viewMode === "split"
                             }
 
@@ -1410,13 +1640,15 @@ ApplicationWindow {
                                         textFormat: TextEdit.RichText
                                         text: {
                                             var _body = backend.selectedPreviewHtml;
-                                            var _fg = theme.foreground;
-                                            var _ac = theme.accent;
+                                            var _fg = theme.pageInk;
+                                            var _ac = theme.pageAccent;
+                                            var _pm = theme.pageMode;
                                             return backend.previewHtmlForWidth(Math.max(200, Math.floor(previewScroll.width - 44)));
                                         }
                                         wrapMode: TextEdit.Wrap
-                                        color: theme.foreground
-                                        font.pixelSize: 14
+                                        color: theme.pageInk
+                                        font.family: theme.editorFontFamily
+                                        font.pixelSize: theme.isPaperMode ? 14 : 13
                                         padding: 18
                                         rightPadding: 24
                                         background: null
@@ -1443,52 +1675,67 @@ ApplicationWindow {
                         }
                     }
 
-                    // Bottom Status Bar
+                    // Bottom Status Bar (PipMark telemetry footer)
                     Rectangle {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 30
-                        color: theme.surface
+                        Layout.preferredHeight: 28
+                        color: theme.leatherEnabled ? theme.leatherPocket : theme.surface
+                        border.width: theme.leatherEnabled ? 1 : 0
+                        border.color: theme.leatherEdge
 
                         RowLayout {
                             anchors.fill: parent
-                            anchors.leftMargin: 16
-                            anchors.rightMargin: 16
-                            spacing: 12
+                            anchors.leftMargin: 12
+                            anchors.rightMargin: 12
+                            spacing: 10
 
                             Text {
-                                text: qsTr("%n words", "", backend.selectedWordCount)
+                                text: theme.leatherEnabled
+                                      ? qsTr("%n WDS", "", backend.selectedWordCount).toUpperCase()
+                                      : qsTr("%n words", "", backend.selectedWordCount)
+                                font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
+                                font.letterSpacing: theme.leatherEnabled ? 0.5 : 0
                                 color: theme.muted
-                                font.pixelSize: 11
+                                font.pixelSize: 10
                             }
 
                             Text {
-                                text: backend.dirty ? qsTr("Unsaved...") : qsTr("Saved")
+                                text: theme.leatherEnabled
+                                      ? (backend.dirty ? qsTr("UNSAVED") : qsTr("SAVED"))
+                                      : (backend.dirty ? qsTr("Unsaved...") : qsTr("Saved"))
+                                font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
+                                font.letterSpacing: theme.leatherEnabled ? 0.5 : 0
                                 color: backend.dirty ? theme.accent : theme.muted
-                                font.pixelSize: 11
+                                font.pixelSize: 10
+                                font.bold: backend.dirty
                             }
 
                             Rectangle {
-                                width: proofText.implicitWidth + 12
-                                height: 20
-                                radius: Math.max(theme.radius, 6)
-                                color: theme.surfaceElevated
+                                implicitWidth: proofText.implicitWidth + 12
+                                implicitHeight: 19
+                                radius: theme.leatherEnabled ? 3 : Math.max(theme.radius, 6)
+                                color: theme.leatherEnabled ? Qt.rgba(0, 0, 0, 0.30) : theme.surfaceElevated
+                                border.width: theme.leatherEnabled ? 1 : 0
+                                border.color: (backend.spellIssueCount + backend.grammarIssueCount) > 0
+                                              ? theme.accent : theme.leatherEdge
 
                                 Text {
                                     id: proofText
                                     anchors.centerIn: parent
                                     text: {
                                         if (backend.spellCheckEnabled && !backend.hasSpellDictionary && backend.grammarIssueCount === 0)
-                                            return qsTr("⚠ No Dict");
+                                            return qsTr("⚠ NO DICT");
                                         var total = backend.spellIssueCount + backend.grammarIssueCount;
                                         if (total === 0)
-                                            return qsTr("✓ Proofread OK");
-                                        return qsTr("✎ %1 spell · %2 grammar")
+                                            return theme.leatherEnabled ? qsTr("✓ PROOF OK") : qsTr("✓ Proofread OK");
+                                        return qsTr("✎ %1S · %2G")
                                             .arg(backend.spellIssueCount)
                                             .arg(backend.grammarIssueCount);
                                     }
+                                    font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
                                     color: (backend.spellIssueCount + backend.grammarIssueCount) > 0
                                            ? theme.accent : theme.muted
-                                    font.pixelSize: 11
+                                    font.pixelSize: 10
                                 }
                                 TapHandler { onTapped: proofreadDialog.open() }
                             }
@@ -1498,15 +1745,16 @@ ApplicationWindow {
                                 spacing: 6
 
                                 BusyIndicator {
-                                    Layout.preferredWidth: 16
-                                    Layout.preferredHeight: 16
+                                    Layout.preferredWidth: 14
+                                    Layout.preferredHeight: 14
                                     running: backend.importExportBusy
                                 }
 
                                 Text {
                                     text: backend.importExportStatusText !== "" ? backend.importExportStatusText : qsTr("Working...")
+                                    font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
                                     color: theme.accent
-                                    font.pixelSize: 11
+                                    font.pixelSize: 10
                                     font.bold: true
                                 }
                             }
@@ -1514,20 +1762,115 @@ ApplicationWindow {
                             Text {
                                 Layout.fillWidth: true
                                 text: backend.importExportBusy ? "" : backend.statusMessage
+                                font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
                                 color: theme.muted
-                                font.pixelSize: 11
+                                font.pixelSize: 10
                                 elide: Text.ElideMiddle
                             }
 
+                            // Field Folio quick toggles (PipMark-style footer pills)
+                            Rectangle {
+                                visible: theme.leatherEnabled
+                                implicitWidth: pageModeLbl.implicitWidth + 12
+                                implicitHeight: 19
+                                radius: 3
+                                color: pageModeHover.hovered ? theme.accent : Qt.rgba(0, 0, 0, 0.30)
+                                border.width: 1
+                                border.color: theme.isPaperMode ? theme.brass : theme.accent
+
+                                HoverHandler { id: pageModeHover }
+                                Text {
+                                    id: pageModeLbl
+                                    anchors.centerIn: parent
+                                    text: theme.isPaperMode ? qsTr("PAGE:PAPER") : qsTr("PAGE:SLATE")
+                                    font.family: theme.uiFontFamily
+                                    font.letterSpacing: 0.5
+                                    color: pageModeHover.hovered ? theme.accentForeground : (theme.isPaperMode ? theme.brassHighlight : theme.accent)
+                                    font.pixelSize: 9
+                                    font.bold: true
+                                }
+                                TapHandler { onTapped: backend.setPageMode(theme.isPaperMode ? "slate" : "paper") }
+                            }
+
+                            Rectangle {
+                                visible: theme.leatherEnabled && !theme.isPaperMode
+                                implicitWidth: crtLbl.implicitWidth + 10
+                                implicitHeight: 19
+                                radius: 3
+                                color: crtHover.hovered ? theme.accent : Qt.rgba(0, 0, 0, 0.30)
+                                border.width: 1
+                                border.color: theme.scanlinesEnabled ? theme.accent : theme.leatherEdge
+
+                                HoverHandler { id: crtHover }
+                                Text {
+                                    id: crtLbl
+                                    anchors.centerIn: parent
+                                    text: theme.scanlinesEnabled ? qsTr("CRT:ON") : qsTr("CRT:OFF")
+                                    font.family: theme.uiFontFamily
+                                    font.letterSpacing: 0.5
+                                    color: crtHover.hovered ? theme.accentForeground : (theme.scanlinesEnabled ? theme.accent : theme.muted)
+                                    font.pixelSize: 9
+                                    font.bold: true
+                                }
+                                TapHandler { onTapped: backend.setScanlinesEnabled(!theme.scanlinesEnabled) }
+                            }
+
+                            Rectangle {
+                                visible: theme.leatherEnabled && !theme.isHolotape
+                                implicitWidth: spineLbl.implicitWidth + 10
+                                implicitHeight: 19
+                                radius: 3
+                                color: spineHover.hovered ? theme.accent : Qt.rgba(0, 0, 0, 0.30)
+                                border.width: 1
+                                border.color: theme.leatherEdge
+
+                                HoverHandler { id: spineHover }
+                                Text {
+                                    id: spineLbl
+                                    anchors.centerIn: parent
+                                    text: theme.spineStyle === "rings" ? qsTr("RINGS") : qsTr("BANDS")
+                                    font.family: theme.uiFontFamily
+                                    font.letterSpacing: 0.5
+                                    color: spineHover.hovered ? theme.accentForeground : theme.brassHighlight
+                                    font.pixelSize: 9
+                                    font.bold: true
+                                }
+                                TapHandler { onTapped: backend.setSpineStyle(theme.spineStyle === "rings" ? "bands" : "rings") }
+                            }
+
+                            Rectangle {
+                                visible: theme.isHolotape
+                                implicitWidth: deckLbl.implicitWidth + 10
+                                implicitHeight: 19
+                                radius: 3
+                                color: Qt.rgba(0, 0, 0, 0.35)
+                                border.width: 1
+                                border.color: theme.accent
+
+                                Text {
+                                    id: deckLbl
+                                    anchors.centerIn: parent
+                                    text: backend.journaledToday ? qsTr("DECK:SYNC") : qsTr("DECK:TAPE")
+                                    font.family: theme.uiFontFamily
+                                    font.letterSpacing: 0.5
+                                    color: backend.journaledToday ? theme.success : theme.accent
+                                    font.pixelSize: 9
+                                    font.bold: true
+                                }
+                            }
+
                             Text {
+                                visible: backend.selectedId !== ""
                                 text: backend.selectedId
+                                font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
                                 color: theme.muted
-                                font.pixelSize: 10
+                                font.pixelSize: 9
                             }
                         }
                     }
                 }
             }
+                }
             }
         }
 

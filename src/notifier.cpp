@@ -35,7 +35,7 @@ bool Notifier::sendNotification(const QString &title, const QString &body) {
     if (iface.isValid()) {
         QDBusReply<uint> reply = iface.call(
             "Notify",
-            QStringLiteral("MyJournal"),
+            QStringLiteral("VaultLog"),
             static_cast<uint>(0),
             QStringLiteral("myjournal"),
             title,
@@ -49,7 +49,7 @@ bool Notifier::sendNotification(const QString &title, const QString &body) {
 
     const QString notifySend = QStandardPaths::findExecutable("notify-send");
     if (!notifySend.isEmpty()) {
-        return QProcess::startDetached(notifySend, {"-a", "MyJournal", "-i", "myjournal", title, body});
+        return QProcess::startDetached(notifySend, {"-a", "VaultLog", "-i", "myjournal", title, body});
     }
 
     emit notificationError(tr("No desktop notification service available."));
@@ -68,7 +68,7 @@ void Notifier::checkReminder() {
     if (now.hour() == m_reminderTime.hour() && now.minute() == m_reminderTime.minute()) {
         m_lastNotifiedDate = today;
         sendNotification(
-            tr("Time to write in MyJournal"),
+            tr("Time to write in VaultLog"),
             tr("Keep your journaling streak alive — record a quick reflection for today."));
     }
 }

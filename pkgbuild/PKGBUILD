@@ -1,7 +1,7 @@
 pkgname=myjournal
 pkgver=0.1.0
-pkgrel=1
-pkgdesc='Cross-platform Markdown journal with Omarchy theming, streaks, weather, and moon phases'
+pkgrel=2
+pkgdesc='VaultLog — cross-platform Markdown journal with Omarchy theming, Field Folio & Holotape themes'
 arch=('x86_64' 'aarch64')
 license=('MIT')
 depends=('qt6-base' 'qt6-declarative' 'qt6-svg' 'qt6-wayland' 'xdg-desktop-portal' 'hunspell')

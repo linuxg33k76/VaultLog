@@ -8,24 +8,25 @@ Switch {
     rightPadding: 0
     spacing: 8
     font.pixelSize: 12
+    font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
 
     indicator: Rectangle {
         implicitWidth: 34
         implicitHeight: 18
         x: control.leftPadding
         y: parent.height / 2 - height / 2
-        radius: 9
+        radius: theme.leatherEnabled ? 4 : 9
         color: control.checked ? theme.accent : theme.surfaceElevated
         border.width: 1
-        border.color: control.checked ? theme.accent : theme.border
+        border.color: control.checked ? theme.accent : (theme.leatherEnabled ? theme.leatherEdge : theme.border)
 
         Rectangle {
             x: control.checked ? parent.width - width - 2 : 2
             y: (parent.height - height) / 2
             width: 14
             height: 14
-            radius: 7
-            color: control.checked ? theme.accentForeground : theme.muted
+            radius: theme.leatherEnabled ? 2 : 7
+            color: control.checked ? theme.accentForeground : (theme.leatherEnabled ? theme.brass : theme.muted)
             Behavior on x { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
         }
     }

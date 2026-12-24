@@ -5,7 +5,7 @@ import QtQuick.Layouts
 
 Dialog {
     id: dialog
-    title: qsTr("Welcome to MyJournal")
+    title: qsTr("Welcome to VaultLog")
     modal: true
     closePolicy: Popup.NoAutoClose
     anchors.centerIn: parent

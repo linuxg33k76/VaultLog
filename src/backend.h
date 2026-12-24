@@ -244,6 +244,11 @@ public:
     Q_INVOKABLE void triggerRclonePush();
     Q_INVOKABLE void triggerRclonePull();
     Q_INVOKABLE void setThemePreset(const QString &preset);
+    Q_INVOKABLE void setLeatherEnabled(bool enabled);
+    Q_INVOKABLE void setPageMode(const QString &mode);
+    Q_INVOKABLE void setSpineStyle(const QString &style);
+    Q_INVOKABLE void setEditorFontStyle(const QString &style);
+    Q_INVOKABLE void setScanlinesEnabled(bool enabled);
 
     // Phase 2: Import, Export, PDF
     Q_INVOKABLE void importObsidianDialog(const QString &targetJournal);

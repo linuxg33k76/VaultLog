@@ -11,7 +11,7 @@ Item {
     signal contextMenuRequested(real globalX, real globalY)
 
     readonly property var entry: modelData || ({})
-    implicitHeight: Math.max(88, contentRow.implicitHeight + 22)
+    implicitHeight: Math.max(84, contentRow.implicitHeight + 22)
 
     Rectangle {
         anchors.fill: parent
@@ -19,24 +19,56 @@ Item {
         anchors.rightMargin: 8
         anchors.topMargin: 3
         anchors.bottomMargin: 3
-        radius: Math.max(theme.radius, 10)
-        color: selected ? theme.surfaceElevated : (hoverHandler.hovered ? theme.surface : "transparent")
-        border.width: selected ? 1 : 0
-        border.color: selected ? theme.accent : "transparent"
+        radius: theme.leatherEnabled ? 5 : Math.max(theme.radius, 10)
+        color: selected
+               ? (theme.isPaperMode ? Qt.darker(theme.pageBg, 1.08) : theme.surfaceElevated)
+               : (hoverHandler.hovered ? theme.pageSurface : "transparent")
+        border.width: selected ? 1 : (hoverHandler.hovered && theme.leatherEnabled ? 1 : 0)
+        border.color: selected
+                      ? theme.pageAccent
+                      : (hoverHandler.hovered ? theme.pageBorder : "transparent")
+
+        // Subtle left accent bar on selected card (PipMark / tabbed slip cue)
+        Rectangle {
+            anchors.left: parent.left
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            anchors.topMargin: 6
+            anchors.bottomMargin: 6
+            width: 2
+            radius: 1
+            color: theme.pageAccent
+            visible: selected && theme.leatherEnabled
+        }
+
+        // Hairline bottom divider between index slips in leather mode
+        Rectangle {
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            anchors.leftMargin: 10
+            anchors.rightMargin: 10
+            height: 1
+            color: theme.pageRule
+            opacity: 0.35
+            visible: theme.leatherEnabled && !selected && !hoverHandler.hovered
+        }
 
         RowLayout {
             id: contentRow
             anchors.fill: parent
-            anchors.margins: 11
+            anchors.margins: 10
             spacing: 10
 
-            // DayOne-style left date badge
+            // Rubber-stamp / DayOne date badge
             Rectangle {
-                Layout.preferredWidth: 44
-                Layout.preferredHeight: 50
+                Layout.preferredWidth: 42
+                Layout.preferredHeight: 46
                 Layout.alignment: Qt.AlignTop
-                radius: Math.max(theme.radius, 8)
-                color: selected ? theme.accent : theme.surfaceElevated
+                radius: theme.leatherEnabled ? 4 : Math.max(theme.radius, 8)
+                color: selected ? theme.accent : theme.pageSurface
+                border.width: theme.leatherEnabled ? 1 : 0
+                border.color: selected ? theme.accent : theme.pageBorder
 
                 ColumnLayout {
                     anchors.centerIn: parent
@@ -45,15 +77,18 @@ Item {
                     Text {
                         Layout.alignment: Qt.AlignHCenter
                         text: root.entry.dayNumber || ""
-                        color: selected ? theme.accentForeground : theme.foreground
-                        font.pixelSize: 17
+                        font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
+                        color: selected ? theme.accentForeground : theme.pageInk
+                        font.pixelSize: 16
                         font.bold: true
                     }
                     Text {
                         Layout.alignment: Qt.AlignHCenter
                         text: (root.entry.dayShort || "").toUpperCase()
-                        color: selected ? theme.accentForeground : theme.muted
-                        font.pixelSize: 10
+                        font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
+                        font.letterSpacing: theme.leatherEnabled ? 0.5 : 0
+                        color: selected ? theme.accentForeground : theme.pageMuted
+                        font.pixelSize: 9
                         font.bold: true
                     }
                 }
@@ -72,15 +107,16 @@ Item {
                     Text {
                         Layout.fillWidth: true
                         text: root.entry.title || qsTr("Untitled Entry")
-                        color: theme.foreground
-                        font.pixelSize: 13
+                        font.family: theme.titleFontFamily
+                        color: theme.pageInk
+                        font.pixelSize: 12
                         font.bold: true
                         elide: Text.ElideRight
                     }
 
                     Text {
                         text: root.entry.moonEmoji || ""
-                        font.pixelSize: 12
+                        font.pixelSize: 11
                         visible: text !== ""
                     }
                 }
@@ -88,8 +124,9 @@ Item {
                 Text {
                     Layout.fillWidth: true
                     text: root.entry.excerpt || ""
-                    color: theme.muted
-                    font.pixelSize: 12
+                    font.family: theme.isPaperMode ? theme.editorFontFamily : ""
+                    color: theme.pageMuted
+                    font.pixelSize: 11
                     maximumLineCount: 2
                     wrapMode: Text.Wrap
                     elide: Text.ElideRight
@@ -98,18 +135,20 @@ Item {
 
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: 6
+                    spacing: 5
 
                     Text {
                         text: root.entry.timeText || ""
-                        color: theme.muted
-                        font.pixelSize: 11
+                        font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
+                        color: theme.pageMuted
+                        font.pixelSize: 10
                     }
 
                     Text {
                         text: "• " + (root.entry.journal || "")
-                        color: theme.accent
-                        font.pixelSize: 11
+                        font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
+                        color: theme.pageAccent
+                        font.pixelSize: 10
                         visible: backend.activeJournal === "" && (root.entry.journal || "") !== ""
                     }
 
@@ -121,26 +160,31 @@ Item {
                             if (root.entry.location) parts.push(root.entry.location);
                             return parts.join(" · ");
                         }
-                        color: theme.muted
-                        font.pixelSize: 11
+                        font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
+                        color: theme.pageMuted
+                        font.pixelSize: 10
                         elide: Text.ElideRight
                         visible: text !== ""
                     }
                 }
             }
 
-            // Optional thumbnail
+            // Polaroid-framed thumbnail
             Rectangle {
-                Layout.preferredWidth: 50
-                Layout.preferredHeight: 50
+                Layout.preferredWidth: 48
+                Layout.preferredHeight: 48
                 Layout.alignment: Qt.AlignVCenter
-                radius: Math.max(theme.radius, 8)
-                color: theme.surfaceElevated
+                radius: theme.leatherEnabled ? 2 : Math.max(theme.radius, 8)
+                color: theme.isPaperMode ? "#faf4e8" : theme.surfaceElevated
+                border.width: theme.leatherEnabled ? 2 : 0
+                border.color: theme.isPaperMode ? "#c7b796" : theme.pageBorder
+                rotation: theme.leatherEnabled ? 1.2 : 0
                 clip: true
                 visible: !!(root.entry.thumbnailUrl)
 
                 Image {
                     anchors.fill: parent
+                    anchors.margins: theme.leatherEnabled ? 2 : 0
                     source: root.entry.thumbnailUrl || ""
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true

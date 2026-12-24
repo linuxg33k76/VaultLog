@@ -1,4 +1,4 @@
-// MyJournal — cross-platform Markdown journaling app with Omarchy theming.
+// VaultLog — cross-platform Markdown journaling app with Omarchy theming.
 
 #include <QGuiApplication>
 #include <QIcon>
@@ -16,7 +16,7 @@
 int main(int argc, char *argv[]) {
     QGuiApplication app(argc, argv);
     app.setApplicationName("myjournal");
-    app.setApplicationDisplayName("MyJournal");
+    app.setApplicationDisplayName("VaultLog");
     app.setApplicationVersion("0.1.0");
     app.setDesktopFileName("myjournal");
     app.setWindowIcon(QIcon::fromTheme("myjournal"));

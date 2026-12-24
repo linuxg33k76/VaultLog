@@ -14,26 +14,34 @@ Button {
     leftInset: 0
     rightInset: 0
     font.pixelSize: 12
+    font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
+    font.letterSpacing: theme.leatherEnabled ? 0.4 : 0
     font.weight: highlighted ? Font.DemiBold : Font.Medium
 
     contentItem: Text {
         text: control.text
         font: control.font
         opacity: control.enabled ? 1.0 : 0.45
-        color: control.highlighted
-               ? theme.accentForeground
-               : (control.flat && control.hovered ? theme.foreground : theme.foreground)
+        color: {
+            if (control.highlighted)
+                return theme.accentForeground;
+            if (theme.leatherEnabled && control.hovered && control.enabled)
+                return theme.accent;
+            return theme.foreground;
+        }
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
         elide: Text.ElideRight
     }
 
     background: Rectangle {
-        radius: Math.max(theme.radius, 8)
-        border.width: control.flat ? 0 : 1
+        radius: theme.leatherEnabled ? 4 : Math.max(theme.radius, 8)
+        border.width: control.flat ? (theme.leatherEnabled && control.hovered && control.enabled ? 1 : 0) : 1
         border.color: control.highlighted
-                      ? "transparent"
-                      : (control.hovered && control.enabled ? theme.accent : theme.border)
+                      ? (theme.leatherEnabled ? theme.brassHighlight : "transparent")
+                      : (control.hovered && control.enabled
+                         ? theme.accent
+                         : (theme.leatherEnabled ? theme.leatherEdge : theme.border))
         color: {
             if (!control.enabled)
                 return control.flat ? "transparent" : theme.surfaceElevated;

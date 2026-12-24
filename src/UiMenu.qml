@@ -8,8 +8,8 @@ Menu {
     background: Rectangle {
         implicitWidth: 175
         color: theme.surface
-        border.color: theme.border
+        border.color: theme.leatherEnabled ? theme.leatherEdge : theme.border
         border.width: 1
-        radius: Math.max(theme.radius, 10)
+        radius: theme.leatherEnabled ? 5 : Math.max(theme.radius, 10)
     }
 }

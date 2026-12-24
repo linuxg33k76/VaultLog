@@ -3,6 +3,8 @@ import QtQuick.Controls
 
 TextField {
     id: control
+    property bool pageSurfaceStyle: false
+
     implicitHeight: 32
     leftPadding: 10
     rightPadding: 10
@@ -11,18 +13,29 @@ TextField {
     topInset: 0
     bottomInset: 0
     font.pixelSize: 12
-    color: control.enabled ? theme.foreground : theme.muted
-    placeholderTextColor: theme.muted
-    selectionColor: theme.accent
-    selectedTextColor: theme.accentForeground
+    font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
+    color: control.enabled
+           ? (control.pageSurfaceStyle ? theme.pageInk : theme.foreground)
+           : (control.pageSurfaceStyle ? theme.pageMuted : theme.muted)
+    placeholderTextColor: control.pageSurfaceStyle ? theme.pageMuted : theme.muted
+    selectionColor: control.pageSurfaceStyle ? theme.pageAccent : theme.accent
+    selectedTextColor: control.pageSurfaceStyle && theme.isPaperMode ? "#f5efe0" : theme.accentForeground
     verticalAlignment: TextInput.AlignVCenter
     selectByMouse: true
 
     background: Rectangle {
-        radius: Math.max(theme.radius, 8)
-        color: theme.isDark ? Qt.darker(theme.surfaceElevated, 1.06) : theme.background
+        radius: theme.leatherEnabled ? 4 : Math.max(theme.radius, 8)
+        color: control.pageSurfaceStyle
+               ? (theme.isPaperMode ? Qt.lighter(theme.pageSurface, 1.04) : Qt.darker(theme.pageSurface, 1.08))
+               : (theme.isDark ? Qt.darker(theme.surfaceElevated, 1.06) : theme.background)
         border.width: control.activeFocus ? 1.5 : 1
-        border.color: control.activeFocus ? theme.accent : (control.hovered ? theme.muted : theme.border)
+        border.color: control.activeFocus
+                      ? (control.pageSurfaceStyle ? theme.pageAccent : theme.accent)
+                      : (control.hovered
+                         ? (control.pageSurfaceStyle ? theme.pageMuted : theme.muted)
+                         : (control.pageSurfaceStyle
+                            ? theme.pageBorder
+                            : (theme.leatherEnabled ? theme.leatherEdge : theme.border)))
         opacity: control.enabled ? 1.0 : 0.55
         Behavior on border.color { ColorAnimation { duration: 100 } }
     }
