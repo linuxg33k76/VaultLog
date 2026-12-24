@@ -37,7 +37,7 @@ bool Notifier::sendNotification(const QString &title, const QString &body) {
             "Notify",
             QStringLiteral("VaultLog"),
             static_cast<uint>(0),
-            QStringLiteral("myjournal"),
+            QStringLiteral("vaultlog"),
             title,
             body,
             QStringList{},
@@ -49,7 +49,7 @@ bool Notifier::sendNotification(const QString &title, const QString &body) {
 
     const QString notifySend = QStandardPaths::findExecutable("notify-send");
     if (!notifySend.isEmpty()) {
-        return QProcess::startDetached(notifySend, {"-a", "VaultLog", "-i", "myjournal", title, body});
+        return QProcess::startDetached(notifySend, {"-a", "VaultLog", "-i", "vaultlog", title, body});
     }
 
     emit notificationError(tr("No desktop notification service available."));

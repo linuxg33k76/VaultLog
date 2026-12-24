@@ -15,11 +15,11 @@
 
 int main(int argc, char *argv[]) {
     QGuiApplication app(argc, argv);
-    app.setApplicationName("myjournal");
+    app.setApplicationName("vaultlog");
     app.setApplicationDisplayName("VaultLog");
     app.setApplicationVersion("0.1.0");
-    app.setDesktopFileName("myjournal");
-    app.setWindowIcon(QIcon::fromTheme("myjournal"));
+    app.setDesktopFileName("vaultlog");
+    app.setWindowIcon(QIcon::fromTheme("vaultlog"));
 
     QQuickStyle::setStyle("Material");
 

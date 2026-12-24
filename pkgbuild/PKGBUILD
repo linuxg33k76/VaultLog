@@ -1,9 +1,11 @@
-pkgname=myjournal
+pkgname=vaultlog
 pkgver=0.1.0
-pkgrel=4
+pkgrel=1
 pkgdesc='VaultLog — cross-platform Markdown journal with Omarchy theming, Field Folio & Holotape themes'
 arch=('x86_64' 'aarch64')
 license=('MIT')
+conflicts=('myjournal')
+replaces=('myjournal')
 depends=('qt6-base' 'qt6-declarative' 'qt6-svg' 'qt6-wayland' 'xdg-desktop-portal' 'hunspell')
 optdepends=('hunspell-en_us: English spellchecking dictionary'
             'rclone: cloud storage synchronization'
@@ -20,8 +22,8 @@ build() {
 
 package() {
   cd "$startdir/.."
-  install -Dm755 build/myjournal "$pkgdir/usr/bin/myjournal"
+  install -Dm755 build/vaultlog "$pkgdir/usr/bin/vaultlog"
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
-  install -Dm644 "$startdir/myjournal.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/myjournal.svg"
-  install -Dm644 "$startdir/myjournal.desktop" "$pkgdir/usr/share/applications/myjournal.desktop"
+  install -Dm644 "$startdir/vaultlog.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/vaultlog.svg"
+  install -Dm644 "$startdir/vaultlog.desktop" "$pkgdir/usr/share/applications/vaultlog.desktop"
 }

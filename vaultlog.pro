@@ -2,7 +2,7 @@ QT += core gui qml quick quickcontrols2 dbus network svg
 
 CONFIG += c++17 release link_pkgconfig
 PKGCONFIG += hunspell
-TARGET = myjournal
+TARGET = vaultlog
 TEMPLATE = app
 
 HEADERS += \
