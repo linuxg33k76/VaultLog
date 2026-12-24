@@ -17,7 +17,9 @@ TextField {
     color: control.enabled
            ? (control.pageSurfaceStyle ? theme.pageInk : theme.foreground)
            : (control.pageSurfaceStyle ? theme.pageMuted : theme.muted)
-    placeholderTextColor: control.pageSurfaceStyle ? theme.pageMuted : theme.muted
+    placeholderTextColor: control.text.length > 0
+                          ? "transparent"
+                          : (control.pageSurfaceStyle ? theme.pageMuted : theme.muted)
     selectionColor: control.pageSurfaceStyle ? theme.pageAccent : theme.accent
     selectedTextColor: control.pageSurfaceStyle && theme.isPaperMode ? "#f5efe0" : theme.accentForeground
     verticalAlignment: TextInput.AlignVCenter

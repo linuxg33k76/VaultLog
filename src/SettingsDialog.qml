@@ -25,11 +25,54 @@ Dialog {
     }
 
     contentItem: ScrollView {
+        id: settingsScroll
         clip: true
         contentWidth: availableWidth
+        rightPadding: 14
+
+        ScrollBar.vertical: ScrollBar {
+            id: settingsScrollBar
+            parent: settingsScroll
+            x: settingsScroll.width - width
+            y: settingsScroll.topPadding
+            height: settingsScroll.availableHeight
+            policy: settingsScroll.contentHeight > settingsScroll.availableHeight ? ScrollBar.AlwaysOn : ScrollBar.AsNeeded
+            width: 8
+            padding: 1
+            contentItem: Rectangle {
+                implicitWidth: 6
+                radius: 3
+                color: settingsScrollBar.pressed ? theme.accent : (settingsScrollBar.hovered ? theme.foreground : theme.muted)
+                opacity: settingsScrollBar.pressed || settingsScrollBar.hovered ? 0.9 : 0.45
+            }
+            background: Item {}
+        }
+
+        WheelHandler {
+            target: null
+            orientation: Qt.Vertical
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+            blocking: true
+            onWheel: function(event) {
+                var f = settingsScroll.contentItem;
+                if (!f)
+                    return;
+                var maxY = Math.max(0, f.contentHeight - f.height);
+                if (maxY <= 0)
+                    return;
+                var dy = (event.pixelDelta && event.pixelDelta.y !== 0)
+                         ? event.pixelDelta.y * backend.scrollSpeed
+                         : (event.angleDelta.y / 120.0) * 60.0 * backend.scrollSpeed;
+                if (dy === 0)
+                    return;
+                f.cancelFlick();
+                f.contentY = Math.max(0, Math.min(maxY, f.contentY - dy));
+                event.accepted = true;
+            }
+        }
 
         ColumnLayout {
-            width: parent.width
+            width: settingsScroll.availableWidth
             spacing: 12
 
             Label {
@@ -708,6 +751,22 @@ Dialog {
                 font.pixelSize: 11
                 wrapMode: Text.Wrap
             }
+        }
+    }
+
+    footer: Item {
+        implicitHeight: settingsFooterCol.implicitHeight + 16
+
+        ColumnLayout {
+            id: settingsFooterCol
+            anchors.fill: parent
+            anchors.leftMargin: 16
+            anchors.rightMargin: 16
+            anchors.topMargin: 0
+            anchors.bottomMargin: 12
+            spacing: 10
+
+            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: theme.border }
 
             RowLayout {
                 Layout.fillWidth: true
