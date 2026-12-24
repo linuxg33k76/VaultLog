@@ -233,6 +233,7 @@ public:
     Q_INVOKABLE bool attachQImage(const QImage &image, int cursorPosition = -1,
                                   const QString &nameHint = QStringLiteral("pasted-image"));
     Q_INVOKABLE void openAsset(const QString &relativeAssetPath);
+    Q_INVOKABLE bool deleteAsset(const QString &relativeAssetPath);
 
     Q_INVOKABLE void detectLocationForEntry();
     Q_INVOKABLE void searchLocations(const QString &query);

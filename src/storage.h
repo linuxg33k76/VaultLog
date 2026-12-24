@@ -43,6 +43,11 @@ public:
     // Copies a PDF into <Journal>/<YYYY>/<MM>/Assets/ and returns "Assets/<name>.pdf".
     QString attachPdf(JournalEntry &entry, const QString &sourcePath, QString *error = nullptr) const;
 
+    // Removes an asset reference from the entry (frontmatter + Markdown body), refreshes thumbnail,
+    // and deletes the file from <Journal>/<YYYY>/<MM>/Assets/ when deleteFile is true.
+    bool removeAsset(JournalEntry &entry, const QString &relativeAssetPath,
+                     bool deleteFile = true, QString *error = nullptr) const;
+
     static StreakStats computeStreaks(const QList<JournalEntry> &entries, const QDate &today = QDate::currentDate());
     static QStringList extractBodyHashtags(const QString &body);
     static QString deriveTitle(const JournalEntry &entry);

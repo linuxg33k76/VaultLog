@@ -1456,48 +1456,113 @@ ApplicationWindow {
                         // Assets strip (polaroid-framed thumbnails + PDFs)
                         Flow {
                             Layout.fillWidth: true
-                            spacing: 8
+                            Layout.topMargin: 4
+                            spacing: 10
                             visible: backend.selectedAssets.length > 0
 
                             Repeater {
                                 model: backend.selectedAssets
-                                delegate: Rectangle {
-                                    width: modelData.isPdf ? pdfRow.implicitWidth + 16 : 78
-                                    height: modelData.isPdf ? 26 : 58
-                                    radius: modelData.isPdf ? (theme.leatherEnabled ? 4 : Math.max(theme.radius, 8)) : 3
-                                    color: modelData.isPdf
-                                           ? theme.pageSurface
-                                           : (theme.isPaperMode ? "#faf4e8" : theme.surfaceElevated)
-                                    border.color: assetHover.hovered ? theme.accent : (theme.isPaperMode ? "#c7b796" : theme.pageBorder)
-                                    border.width: modelData.isPdf ? 1 : 2
+                                delegate: Item {
+                                    id: assetTile
+                                    required property var modelData
+                                    width: modelData.isPdf ? pdfRow.implicitWidth + 24 : 78
+                                    height: modelData.isPdf ? 28 : 58
                                     rotation: (!modelData.isPdf && theme.leatherEnabled) ? -1.0 : 0
-                                    clip: true
 
-                                    HoverHandler { id: assetHover }
-
-                                    Image {
+                                    Rectangle {
                                         anchors.fill: parent
-                                        anchors.margins: 2
-                                        visible: !modelData.isPdf
-                                        source: modelData.fileUrl
-                                        fillMode: Image.PreserveAspectCrop
-                                        asynchronous: true
-                                    }
+                                        radius: assetTile.modelData.isPdf ? (theme.leatherEnabled ? 4 : Math.max(theme.radius, 8)) : 3
+                                        color: assetTile.modelData.isPdf
+                                               ? theme.pageSurface
+                                               : (theme.isPaperMode ? "#faf4e8" : theme.surfaceElevated)
+                                        border.color: assetMouse.containsMouse ? theme.accent : (theme.isPaperMode ? "#c7b796" : theme.pageBorder)
+                                        border.width: assetTile.modelData.isPdf ? 1 : 2
+                                        clip: true
 
-                                    RowLayout {
-                                        id: pdfRow
-                                        anchors.centerIn: parent
-                                        visible: modelData.isPdf
-                                        spacing: 4
-                                        Text {
-                                            text: "📄 " + modelData.fileName
-                                            font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
-                                            color: theme.pageInk
-                                            font.pixelSize: 10
+                                        Image {
+                                            anchors.fill: parent
+                                            anchors.margins: 2
+                                            visible: !assetTile.modelData.isPdf
+                                            source: assetTile.modelData.fileUrl
+                                            fillMode: Image.PreserveAspectCrop
+                                            asynchronous: true
+                                        }
+
+                                        RowLayout {
+                                            id: pdfRow
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            anchors.left: parent.left
+                                            anchors.leftMargin: 8
+                                            visible: assetTile.modelData.isPdf
+                                            spacing: 4
+                                            Text {
+                                                text: "📄 " + assetTile.modelData.fileName
+                                                font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
+                                                color: theme.pageInk
+                                                font.pixelSize: 10
+                                            }
+                                        }
+
+                                        MouseArea {
+                                            id: assetMouse
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: backend.openAsset(assetTile.modelData.relativePath)
                                         }
                                     }
 
-                                    TapHandler { onTapped: backend.openAsset(modelData.relativePath) }
+                                    // Red circle with white X delete button (top-right corner)
+                                    Rectangle {
+                                        id: deleteAssetBadge
+                                        width: 18
+                                        height: 18
+                                        radius: 9
+                                        anchors.top: parent.top
+                                        anchors.right: parent.right
+                                        anchors.topMargin: -6
+                                        anchors.rightMargin: -6
+                                        color: delAssetMouse.containsMouse ? "#b82d2d" : "#dc3545"
+                                        border.width: 1.5
+                                        border.color: "#ffffff"
+                                        z: 5
+
+                                        // Crisp centered X drawn with two thin rotated bars
+                                        Rectangle {
+                                            anchors.centerIn: parent
+                                            width: 8
+                                            height: 1.8
+                                            radius: 0.9
+                                            color: "#ffffff"
+                                            rotation: 45
+                                        }
+                                        Rectangle {
+                                            anchors.centerIn: parent
+                                            width: 8
+                                            height: 1.8
+                                            radius: 0.9
+                                            color: "#ffffff"
+                                            rotation: -45
+                                        }
+
+                                        ToolTip.visible: delAssetMouse.containsMouse
+                                        ToolTip.text: assetTile.modelData.isPdf
+                                                      ? qsTr("Delete attachment")
+                                                      : qsTr("Delete image")
+                                        ToolTip.delay: 250
+
+                                        MouseArea {
+                                            id: delAssetMouse
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            preventStealing: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: function(mouse) {
+                                                mouse.accepted = true;
+                                                deleteAssetConfirmDialog.openForAsset(assetTile.modelData);
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -2074,6 +2139,139 @@ ApplicationWindow {
                             onTapped: {
                                 backend.deleteCurrentEntry();
                                 deleteConfirmDialog.close();
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Dialog {
+            id: deleteAssetConfirmDialog
+            objectName: "deleteAssetConfirmDialog"
+            title: isPdf ? qsTr("Delete Attachment") : qsTr("Delete Image")
+            modal: true
+            anchors.centerIn: parent
+            width: Math.min(410, parent ? parent.width - 32 : 410)
+            height: Math.min(delAssetCol.implicitHeight + delAssetFooter.implicitHeight + 76, parent ? parent.height - 32 : 280)
+            padding: 16
+            header: UiDialogHeader { title: deleteAssetConfirmDialog.title }
+
+            Material.theme: theme.isDark ? Material.Dark : Material.Light
+            Material.accent: theme.accent
+            Material.roundedScale: theme.radius
+
+            property string targetRelPath: ""
+            property string targetFileName: ""
+            property string targetFileUrl: ""
+            property bool isPdf: false
+
+            function openForAsset(asset) {
+                if (!asset || !asset.relativePath)
+                    return;
+                targetRelPath = asset.relativePath;
+                targetFileName = asset.fileName || asset.relativePath;
+                targetFileUrl = asset.fileUrl || "";
+                isPdf = !!asset.isPdf;
+                open();
+                cancelDelAssetBtn.forceActiveFocus();
+            }
+
+            background: Rectangle {
+                color: theme.surface
+                border.color: theme.leatherEnabled ? theme.leatherEdge : theme.border
+                border.width: 1
+                radius: theme.leatherEnabled ? 6 : Math.max(theme.radius, 12)
+            }
+
+            contentItem: RowLayout {
+                id: delAssetCol
+                spacing: 12
+
+                Rectangle {
+                    Layout.preferredWidth: 68
+                    Layout.preferredHeight: 52
+                    visible: !deleteAssetConfirmDialog.isPdf && deleteAssetConfirmDialog.targetFileUrl !== ""
+                    radius: 4
+                    color: theme.surfaceElevated
+                    border.color: theme.border
+                    border.width: 1
+                    clip: true
+
+                    Image {
+                        anchors.fill: parent
+                        anchors.margins: 2
+                        source: deleteAssetConfirmDialog.targetFileUrl
+                        fillMode: Image.PreserveAspectCrop
+                    }
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
+
+                    Label {
+                        Layout.fillWidth: true
+                        text: qsTr("Are you sure you want to delete \"%1\"?")
+                                  .arg(deleteAssetConfirmDialog.targetFileName)
+                        color: theme.foreground
+                        font.pixelSize: 12
+                        font.bold: true
+                        wrapMode: Text.Wrap
+                    }
+
+                    Label {
+                        Layout.fillWidth: true
+                        text: qsTr("This removes it from this entry and deletes the file from the Assets folder. This cannot be undone.")
+                        color: theme.muted
+                        font.pixelSize: 11
+                        wrapMode: Text.Wrap
+                    }
+                }
+            }
+
+            footer: Item {
+                implicitHeight: delAssetFooter.implicitHeight + 20
+
+                RowLayout {
+                    id: delAssetFooter
+                    anchors.fill: parent
+                    anchors.leftMargin: 20
+                    anchors.rightMargin: 20
+                    anchors.topMargin: 4
+                    anchors.bottomMargin: 14
+                    spacing: 8
+
+                    Item { Layout.fillWidth: true }
+
+                    UiButton {
+                        id: cancelDelAssetBtn
+                        text: qsTr("Cancel")
+                        onClicked: deleteAssetConfirmDialog.close()
+                    }
+
+                    Rectangle {
+                        id: confirmDeleteAssetBtn
+                        objectName: "confirmDeleteAssetBtn"
+                        Layout.preferredWidth: confirmDelAssetLbl.implicitWidth + 24
+                        Layout.preferredHeight: 30
+                        radius: theme.leatherEnabled ? 4 : Math.max(theme.radius, 8)
+                        color: confirmDelAssetHover.hovered ? "#b82d2d" : "#dc3545"
+
+                        Text {
+                            id: confirmDelAssetLbl
+                            anchors.centerIn: parent
+                            text: qsTr("Delete")
+                            color: "white"
+                            font.pixelSize: 12
+                            font.bold: true
+                        }
+
+                        HoverHandler { id: confirmDelAssetHover }
+                        TapHandler {
+                            onTapped: {
+                                backend.deleteAsset(deleteAssetConfirmDialog.targetRelPath);
+                                deleteAssetConfirmDialog.close();
                             }
                         }
                     }

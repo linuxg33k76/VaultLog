@@ -918,6 +918,60 @@ void Backend::openAsset(const QString &relativeAssetPath) {
         QDesktopServices::openUrl(QUrl::fromLocalFile(abs));
 }
 
+bool Backend::deleteAsset(const QString &relativeAssetPath) {
+    if (!m_hasSelection || relativeAssetPath.trimmed().isEmpty())
+        return false;
+
+    QString normRel = QDir::fromNativeSeparators(relativeAssetPath.trimmed());
+    if (normRel.startsWith("./"))
+        normRel = normRel.mid(2);
+    normRel = QDir::cleanPath(normRel);
+
+    const QDir entryDir = QFileInfo(m_current.filePath).dir();
+    const QString targetAbs = QDir::cleanPath(entryDir.filePath(normRel));
+    const QString currentAbsFile = QDir::cleanPath(m_current.filePath);
+
+    // Only delete the file from Assets/ if no other entry in the same folder references it.
+    bool sharedByOtherEntry = false;
+    for (const JournalEntry &other : m_allEntries) {
+        if (QDir::cleanPath(other.filePath) == currentAbsFile)
+            continue;
+        const QDir otherDir = QFileInfo(other.filePath).dir();
+        if (otherDir.absolutePath() != entryDir.absolutePath())
+            continue;
+        for (const QString &otherRel : other.assets) {
+            QString onorm = QDir::fromNativeSeparators(otherRel.trimmed());
+            if (onorm.startsWith("./"))
+                onorm = onorm.mid(2);
+            if (QDir::cleanPath(otherDir.filePath(onorm)) == targetAbs) {
+                sharedByOtherEntry = true;
+                break;
+            }
+        }
+        if (sharedByOtherEntry)
+            break;
+    }
+
+    QString err;
+    if (!m_storage.removeAsset(m_current, normRel, !sharedByOtherEntry, &err)) {
+        setStatus(err);
+        return false;
+    }
+
+    const QString fileName = QFileInfo(normRel).fileName();
+    if (!saveCurrentEntry())
+        return false;
+
+    // Force QML bindings and editors to refresh immediately.
+    emit selectionChanged();
+    emit libraryChanged();
+    if (sharedByOtherEntry)
+        setStatus(tr("Removed \"%1\" from this entry (file kept because another entry uses it).").arg(fileName));
+    else
+        setStatus(tr("Deleted \"%1\" from entry and Assets.").arg(fileName));
+    return true;
+}
+
 void Backend::detectLocationForEntry() {
     m_pendingLocationEntryId = m_hasSelection ? m_current.id : QString();
     m_weather.detectLocation();

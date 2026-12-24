@@ -1,6 +1,6 @@
 pkgname=myjournal
 pkgver=0.1.0
-pkgrel=2
+pkgrel=3
 pkgdesc='VaultLog — cross-platform Markdown journal with Omarchy theming, Field Folio & Holotape themes'
 arch=('x86_64' 'aarch64')
 license=('MIT')

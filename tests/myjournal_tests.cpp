@@ -661,6 +661,54 @@ private slots:
         QVERIFY(backend.selectedAssets().first().toMap().value("exists").toBool());
     }
 
+    void deletingAssetRemovesReferenceAndFileSafely()
+    {
+        QTemporaryDir dataDir;
+        QTemporaryDir themeDir;
+        Theme theme(themeDir.path());
+        Backend backend(&theme, nullptr, "MyJournalTests", QUuid::createUuid().toString(QUuid::Id128));
+        backend.setAutoFetchWeather(false);
+        backend.setDataRoot(dataDir.path());
+        backend.newEntry();
+        backend.updateBody("Before photo");
+
+        QImage img(400, 300, QImage::Format_RGB32);
+        img.fill(QColor("#336699"));
+        QVERIFY(backend.attachQImage(img, backend.selectedBody().size(), "delete-me"));
+        QCOMPARE(backend.selectedAssets().size(), 1);
+
+        const QString rel = backend.selectedAssets().first().toMap().value("relativePath").toString();
+        const QString abs = QFileInfo(backend.selectedFilePath()).dir().filePath(rel);
+        QVERIFY(QFileInfo::exists(abs));
+        QVERIFY(backend.selectedBody().contains(rel));
+
+        // Path traversal attempt is rejected.
+        QVERIFY(!backend.deleteAsset("../outside.txt"));
+        QVERIFY(QFileInfo::exists(abs));
+
+        // Deleting a legitimate asset removes it from entry, body, and Assets/ folder.
+        QVERIFY(backend.deleteAsset(rel));
+        QCOMPARE(backend.selectedAssets().size(), 0);
+        QVERIFY(!backend.selectedBody().contains(rel));
+        QVERIFY(!QFileInfo::exists(abs));
+
+        // Shared asset referenced by another entry in the same month folder is unlinked, not deleted.
+        QVERIFY(backend.attachQImage(img, backend.selectedBody().size(), "shared-shot"));
+        const QString sharedRel = backend.selectedAssets().first().toMap().value("relativePath").toString();
+        const QString sharedAbs = QFileInfo(backend.selectedFilePath()).dir().filePath(sharedRel);
+        const QString firstEntryId = backend.selectedId();
+        QVERIFY(QFileInfo::exists(sharedAbs));
+
+        backend.newEntry();
+        backend.updateBody(QString("Reuse ![shared](%1)").arg(sharedRel));
+        QVERIFY(backend.saveCurrentEntry());
+
+        backend.selectEntry(firstEntryId);
+        QVERIFY(backend.deleteAsset(sharedRel));
+        QCOMPARE(backend.selectedAssets().size(), 0);
+        QVERIFY(QFileInfo::exists(sharedAbs));
+    }
+
     void spellCheckerAndPersonalDictionaryWorkWithHunspell()
     {
         QTemporaryDir dictDir;

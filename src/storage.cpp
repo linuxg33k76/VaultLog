@@ -711,6 +711,72 @@ QString Storage::attachPdf(JournalEntry &entry, const QString &sourcePath, QStri
     return rel;
 }
 
+bool Storage::removeAsset(JournalEntry &entry, const QString &relativeAssetPath,
+                          bool deleteFile, QString *error) const {
+    if (entry.filePath.isEmpty()) {
+        if (error) *error = QObject::tr("Entry has no file path.");
+        return false;
+    }
+
+    QString normalizedRel = QDir::fromNativeSeparators(relativeAssetPath.trimmed());
+    if (normalizedRel.startsWith("./"))
+        normalizedRel = normalizedRel.mid(2);
+    normalizedRel = QDir::cleanPath(normalizedRel);
+
+    if (!normalizedRel.startsWith("Assets/") || normalizedRel.contains("..")) {
+        if (error) *error = QObject::tr("Invalid asset path: %1").arg(relativeAssetPath);
+        return false;
+    }
+
+    const QDir entryDir = QFileInfo(entry.filePath).dir();
+    const QString assetsDir = QDir::cleanPath(entryDir.filePath("Assets"));
+    const QString absPath = QDir::cleanPath(entryDir.filePath(normalizedRel));
+    if (!absPath.startsWith(assetsDir + "/")) {
+        if (error) *error = QObject::tr("Invalid asset path: %1").arg(relativeAssetPath);
+        return false;
+    }
+
+    // Remove matching references from entry.assets.
+    QStringList remaining;
+    for (const QString &a : entry.assets) {
+        QString norm = QDir::fromNativeSeparators(a.trimmed());
+        if (norm.startsWith("./"))
+            norm = norm.mid(2);
+        if (QDir::cleanPath(norm) != normalizedRel)
+            remaining.append(a);
+    }
+    entry.assets = remaining;
+
+    // Remove Markdown embeds/links referencing this asset (supports optional "./" prefix).
+    const QString escapedRel = QRegularExpression::escape(normalizedRel);
+    const QRegularExpression mdRefRe(
+        QStringLiteral(R"re([ \t]*!?\[[^\]]*\]\((?:\./)?%1\)[ \t]*)re").arg(escapedRel));
+    entry.body.replace(mdRefRe, QString());
+    // Collapse runs of 3+ newlines left behind when removing a standalone image line.
+    static const QRegularExpression extraBlankRe(QStringLiteral(R"re(\n{3,})re"));
+    entry.body.replace(extraBlankRe, QStringLiteral("\n\n"));
+
+    if (deleteFile && QFileInfo::exists(absPath)) {
+        if (!QFile::remove(absPath)) {
+            if (error) *error = QObject::tr("Could not delete asset file: %1").arg(absPath);
+            return false;
+        }
+    }
+
+    // Refresh thumbnail from remaining image assets.
+    entry.thumbnailPath.clear();
+    for (const QString &rel : entry.assets) {
+        if (isImageExtension(rel)) {
+            const QString candidate = QDir::cleanPath(entryDir.filePath(rel));
+            if (QFileInfo::exists(candidate)) {
+                entry.thumbnailPath = candidate;
+                break;
+            }
+        }
+    }
+    return true;
+}
+
 StreakStats Storage::computeStreaks(const QList<JournalEntry> &entries, const QDate &today) {
     StreakStats stats;
     stats.totalEntries = entries.size();
