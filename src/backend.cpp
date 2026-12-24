@@ -48,6 +48,7 @@ Backend::Backend(Theme *theme, FilePicker *filePicker, const QString &settingsOr
     m_activeJournal = m_settings.value("ui/activeJournal").toString();
     m_maxImageDimension = m_settings.value("media/maxImageDimension", 1920).toInt();
     m_jpegQuality = m_settings.value("media/jpegQuality", 82).toInt();
+    m_scrollSpeed = std::clamp(m_settings.value("ui/scrollSpeed", 2.5).toDouble(), 0.5, 5.0);
     m_temperatureUnit = m_settings.value("weather/unit", "C").toString().toUpper() == "F"
                             ? QStringLiteral("F") : QStringLiteral("C");
     m_autoFetchWeather = m_settings.value("weather/autoFetch", true).toBool();
@@ -1732,6 +1733,15 @@ void Backend::setJpegQuality(int quality) {
         return;
     m_jpegQuality = clamped;
     m_settings.setValue("media/jpegQuality", m_jpegQuality);
+    emit settingsChanged();
+}
+
+void Backend::setScrollSpeed(double speed) {
+    const double clamped = std::clamp(std::round(speed * 4.0) / 4.0, 0.5, 5.0);
+    if (qFuzzyCompare(clamped, m_scrollSpeed))
+        return;
+    m_scrollSpeed = clamped;
+    m_settings.setValue("ui/scrollSpeed", m_scrollSpeed);
     emit settingsChanged();
 }
 

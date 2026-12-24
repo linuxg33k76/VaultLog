@@ -84,6 +84,7 @@ class Backend : public QObject {
     // Preferences & services
     Q_PROPERTY(int maxImageDimension READ maxImageDimension WRITE setMaxImageDimension NOTIFY settingsChanged)
     Q_PROPERTY(int jpegQuality READ jpegQuality WRITE setJpegQuality NOTIFY settingsChanged)
+    Q_PROPERTY(double scrollSpeed READ scrollSpeed WRITE setScrollSpeed NOTIFY settingsChanged)
     Q_PROPERTY(QString temperatureUnit READ temperatureUnit WRITE setTemperatureUnit NOTIFY settingsChanged)
     Q_PROPERTY(bool autoFetchWeather READ autoFetchWeather WRITE setAutoFetchWeather NOTIFY settingsChanged)
     Q_PROPERTY(bool reminderEnabled READ reminderEnabled WRITE setReminderEnabled NOTIFY settingsChanged)
@@ -190,6 +191,8 @@ public:
     void setMaxImageDimension(int dim);
     int jpegQuality() const { return m_jpegQuality; }
     void setJpegQuality(int quality);
+    double scrollSpeed() const { return m_scrollSpeed; }
+    void setScrollSpeed(double speed);
     QString temperatureUnit() const { return m_temperatureUnit; }
     void setTemperatureUnit(const QString &unit);
     bool autoFetchWeather() const { return m_autoFetchWeather; }
@@ -383,6 +386,7 @@ private:
 
     int m_maxImageDimension = 1920;
     int m_jpegQuality = 82;
+    double m_scrollSpeed = 2.5;
     QString m_temperatureUnit = QStringLiteral("C");
     bool m_autoFetchWeather = true;
     bool m_reminderEnabled = false;

@@ -17,6 +17,29 @@ ApplicationWindow {
     Material.accent: theme.accent
     Material.roundedScale: Math.max(theme.radius, 8)
 
+    component FastWheelHandler: WheelHandler {
+        property Flickable targetFlickable: null
+        target: null
+        orientation: Qt.Vertical
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+        blocking: true
+        onWheel: function(event) {
+            if (!targetFlickable)
+                return;
+            var maxY = Math.max(0, targetFlickable.contentHeight - targetFlickable.height);
+            if (maxY <= 0)
+                return;
+            var dy = (event.pixelDelta && event.pixelDelta.y !== 0)
+                     ? event.pixelDelta.y * backend.scrollSpeed
+                     : (event.angleDelta.y / 120.0) * 60.0 * backend.scrollSpeed;
+            if (dy === 0)
+                return;
+            targetFlickable.cancelFlick();
+            targetFlickable.contentY = Math.max(0, Math.min(maxY, targetFlickable.contentY - dy));
+            event.accepted = true;
+        }
+    }
+
     component JournalScrollBar: Item {
         id: sb
         property Flickable targetFlickable: null
@@ -1719,8 +1742,14 @@ ApplicationWindow {
                                     anchors.fill: parent
                                     clip: true
                                     boundsBehavior: Flickable.StopAtBounds
+                                    maximumFlickVelocity: 2500 * Math.max(1.0, backend.scrollSpeed * 0.6)
+                                    flickDeceleration: 1500
                                     contentWidth: width
                                     contentHeight: Math.max(height, bodyEditor.contentHeight + bodyEditor.topPadding + bodyEditor.bottomPadding)
+
+                                    FastWheelHandler {
+                                        targetFlickable: editorScroll
+                                    }
 
                                     TextArea {
                                     id: bodyEditor
@@ -1805,8 +1834,14 @@ ApplicationWindow {
                                     anchors.fill: parent
                                     clip: true
                                     boundsBehavior: Flickable.StopAtBounds
+                                    maximumFlickVelocity: 2500 * Math.max(1.0, backend.scrollSpeed * 0.6)
+                                    flickDeceleration: 1500
                                     contentWidth: width
                                     contentHeight: Math.max(height, previewArea.contentHeight + previewArea.topPadding + previewArea.bottomPadding)
+
+                                    FastWheelHandler {
+                                        targetFlickable: previewScroll
+                                    }
 
                                     TextArea {
                                         id: previewArea

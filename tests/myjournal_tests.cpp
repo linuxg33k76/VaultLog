@@ -765,6 +765,30 @@ private slots:
         QVERIFY(QFileInfo::exists(monthDir + "/2026-12-23-02.md"));
     }
 
+    void scrollSpeedPersistsAndClampsSafely()
+    {
+        QTemporaryDir dataDir;
+        QTemporaryDir themeDir;
+        Theme theme(themeDir.path());
+        const QString settingsApp = QUuid::createUuid().toString(QUuid::Id128);
+        Backend backend(&theme, nullptr, "MyJournalTests", settingsApp);
+        backend.setAutoFetchWeather(false);
+        backend.setDataRoot(dataDir.path());
+
+        QCOMPARE(backend.scrollSpeed(), 2.5);
+        backend.setScrollSpeed(10.0);
+        QCOMPARE(backend.scrollSpeed(), 5.0);
+        backend.setScrollSpeed(0.1);
+        QCOMPARE(backend.scrollSpeed(), 0.5);
+        backend.setScrollSpeed(3.12);
+        QCOMPARE(backend.scrollSpeed(), 3.0);
+        backend.setScrollSpeed(3.75);
+        QCOMPARE(backend.scrollSpeed(), 3.75);
+
+        Backend reloaded(&theme, nullptr, "MyJournalTests", settingsApp);
+        QCOMPARE(reloaded.scrollSpeed(), 3.75);
+    }
+
     void spellCheckerAndPersonalDictionaryWorkWithHunspell()
     {
         QTemporaryDir dictDir;

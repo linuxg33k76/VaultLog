@@ -217,6 +217,39 @@ Dialog {
                 onToggled: backend.setScanlinesEnabled(checked)
             }
 
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 12
+
+                Label {
+                    text: qsTr("Scroll speed: %1x").arg(scrollSpeedSlider.value.toFixed(2).replace(/\.?0+$/, ""))
+                    color: theme.muted
+                    font.pixelSize: 11
+                    Layout.preferredWidth: 160
+                }
+
+                Slider {
+                    id: scrollSpeedSlider
+                    Layout.fillWidth: true
+                    from: 0.5
+                    to: 5.0
+                    stepSize: 0.25
+                    value: backend.scrollSpeed
+                    onMoved: backend.scrollSpeed = value
+                }
+
+                UiButton {
+                    flat: true
+                    implicitHeight: 24
+                    leftPadding: 6
+                    rightPadding: 6
+                    text: qsTr("Reset")
+                    font.pixelSize: 10
+                    enabled: Math.abs(backend.scrollSpeed - 2.5) > 0.01
+                    onClicked: backend.scrollSpeed = 2.5
+                }
+            }
+
             Rectangle { Layout.fillWidth: true; height: 1; color: theme.border }
 
             Label {
