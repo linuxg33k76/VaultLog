@@ -1,139 +1,154 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
   <defs>
-    <radialGradient id="badgeBg" cx="42%" cy="32%" r="70%">
-      <stop offset="0%" stop-color="#2b7bc4"/>
-      <stop offset="68%" stop-color="#184d82"/>
-      <stop offset="100%" stop-color="#0f3257"/>
-    </radialGradient>
-    <linearGradient id="goldTrim" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#ffe16b"/>
-      <stop offset="55%" stop-color="#f0b92b"/>
-      <stop offset="100%" stop-color="#c98e14"/>
-    </linearGradient>
-    <linearGradient id="hairGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#ffe474"/>
-      <stop offset="65%" stop-color="#f2b82a"/>
-      <stop offset="100%" stop-color="#d49218"/>
-    </linearGradient>
-    <linearGradient id="suitGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#2b7fd1"/>
-      <stop offset="100%" stop-color="#174d85"/>
-    </linearGradient>
-    <linearGradient id="leatherGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#8b5a34"/>
-      <stop offset="60%" stop-color="#613b20"/>
-      <stop offset="100%" stop-color="#432713"/>
-    </linearGradient>
-    <clipPath id="badgeClip">
-      <circle cx="64" cy="64" r="54"/>
+    <clipPath id="posterClip">
+      <circle cx="64" cy="64" r="53"/>
     </clipPath>
+    <!-- Authentic mid-century screenprint halftone dot pattern -->
+    <pattern id="halftone" width="6" height="6" patternUnits="userSpaceOnUse">
+      <circle cx="3" cy="3" r="1.25" fill="#1d4f7a" opacity="0.20"/>
+    </pattern>
   </defs>
 
-  <!-- Outer dark rim + metallic gold ring -->
-  <circle cx="64" cy="64" r="61" fill="#0d1b2a"/>
-  <circle cx="64" cy="64" r="58.5" fill="url(#goldTrim)"/>
-  <circle cx="64" cy="64" r="54" fill="url(#badgeBg)" stroke="#122130" stroke-width="2"/>
+  <!-- Outer bold ink ring + 1950s enamel badge border -->
+  <circle cx="64" cy="64" r="61.5" fill="#16202a"/>
+  <circle cx="64" cy="64" r="58" fill="#e6b032" stroke="#16202a" stroke-width="1.5"/>
+  <circle cx="64" cy="64" r="53" fill="#f3e6c6" stroke="#16202a" stroke-width="2.4"/>
 
-  <!-- Subtle retro sunburst rays in background -->
-  <g clip-path="url(#badgeClip)" opacity="0.14" fill="#7ce3ff">
-    <polygon points="64,64 20,6 44,4"/>
-    <polygon points="64,64 78,2 104,8"/>
-    <polygon points="64,64 122,30 126,56"/>
-    <polygon points="64,64 4,34 8,60"/>
-  </g>
+  <!-- Poster interior (flat 2-tone screenprint, zero soft modern gradients) -->
+  <g clip-path="url(#posterClip)">
+    <!-- Steel-blue vintage instruction-manual band behind lower half -->
+    <path d="M0,74 Q64,58 128,74 L128,128 L0,128 Z" fill="#235c8a"/>
+    <!-- Halftone band accent across middle -->
+    <path d="M0,48 Q64,34 128,48 L128,78 Q64,62 0,78 Z" fill="url(#halftone)"/>
+    <!-- Crisp cream-ink retro motion arc -->
+    <path d="M10,58 Q28,36 46,31" fill="none" stroke="#1d4f7a" stroke-width="1.8" stroke-linecap="round" opacity="0.35"/>
 
-  <!-- Mascot & journal clipped neatly inside the circular badge -->
-  <g clip-path="url(#badgeClip)">
-    <!-- Shoulders & jumpsuit torso -->
-    <path d="M24,118 C25,94 37,82 64,82 C91,82 103,94 104,118 Z"
-          fill="url(#suitGrad)" stroke="#121821" stroke-width="3.2" stroke-linejoin="round"/>
-    <!-- Gold jumpsuit collar stripe & center zipper placket -->
-    <path d="M46,84 C52,93 76,93 82,84 L86,88 C78,99 50,99 42,88 Z"
-          fill="url(#goldTrim)" stroke="#121821" stroke-width="2.4" stroke-linejoin="round"/>
-    <line x1="64" y1="95" x2="64" y2="118" stroke="#f0b92b" stroke-width="3.2"/>
+    <!-- Atomic-age 4-point sparkle stars -->
+    <path d="M101,31 L103,37 L109,39 L103,41 L101,47 L99,41 L93,39 L99,37 Z"
+          fill="#e6b032" stroke="#16202a" stroke-width="1.5" stroke-linejoin="round"/>
+    <path d="M24,42 L25.3,45.5 L29,46.8 L25.3,48.1 L24,51.6 L22.7,48.1 L19,46.8 L22.7,45.5 Z"
+          fill="#235c8a" opacity="0.8"/>
 
-    <!-- Neck -->
-    <rect x="55" y="73" width="18" height="15" rx="5" fill="#f2cca8" stroke="#121821" stroke-width="2.6"/>
-    <path d="M55,77 C60,82 68,82 73,77" fill="none" stroke="#d9aa82" stroke-width="2.5"/>
+    <!-- ===== ORIGINAL 1950s FIELD-CHRONICLER MASCOT ===== -->
+
+    <!-- Shoulders: crisp cel-shaded retro field jumpsuit/jacket -->
+    <path d="M22,120 C24,95 36,82 64,81 C92,82 104,95 106,120 Z"
+          fill="#2d6e9e" stroke="#16202a" stroke-width="3.2" stroke-linejoin="round"/>
+    <!-- Flat shadow cut on right shoulder -->
+    <path d="M74,83 C93,85 103,97 105,120 L80,120 C79,102 77,92 74,83 Z"
+          fill="#1b4669"/>
+    <!-- Vintage mustard shoulder stripe & collar -->
+    <path d="M44,83 C52,93 76,93 84,83 L88,89 C78,100 50,100 40,89 Z"
+          fill="#e6b032" stroke="#16202a" stroke-width="2.6" stroke-linejoin="round"/>
+
+    <!-- Neck (flat 2-tone skin) -->
+    <rect x="55" y="71" width="18" height="16" rx="5"
+          fill="#f4cca2" stroke="#16202a" stroke-width="2.8"/>
+    <path d="M55,73 C60,79 68,79 73,73 L73,78 C68,83 60,83 55,78 Z" fill="#d9a579"/>
 
     <!-- Ears -->
-    <ellipse cx="42.5" cy="54" rx="5" ry="7" fill="#f2cca8" stroke="#121821" stroke-width="2.6"/>
-    <ellipse cx="85.5" cy="54" rx="5" ry="7" fill="#f2cca8" stroke="#121821" stroke-width="2.6"/>
+    <ellipse cx="42" cy="54" rx="5.2" ry="7.2" fill="#f4cca2" stroke="#16202a" stroke-width="2.8"/>
+    <path d="M41.5,50.5 C40,52.5 40,55.5 42,57" fill="none" stroke="#16202a" stroke-width="1.8" stroke-linecap="round"/>
+    <ellipse cx="86" cy="54" rx="5.2" ry="7.2" fill="#e6b88d" stroke="#16202a" stroke-width="2.8"/>
+    <path d="M86.5,50.5 C88,52.5 88,55.5 86,57" fill="none" stroke="#16202a" stroke-width="1.8" stroke-linecap="round"/>
 
-    <!-- Head -->
-    <path d="M43,49 C43,32 52,24 64,24 C76,24 85,32 85,49 C85,67 76,77 64,77 C52,77 43,67 43,49 Z"
-          fill="#f8d8ba" stroke="#121821" stroke-width="3" stroke-linejoin="round"/>
+    <!-- Head (friendly mid-century square-jawed cartoon silhouette) -->
+    <path d="M43,47 C43,31 52,24 64,24 C76,24 85,31 85,47 C85,63 77,75 64,75 C51,75 43,63 43,47 Z"
+          fill="#f6d5b2" stroke="#16202a" stroke-width="3.2" stroke-linejoin="round"/>
+    <!-- Flat shadow crescent on right side of face -->
+    <path d="M77,33 C82,38 84,45 83.5,52 C82.5,64 74.5,73 64,73.5 C71,71 76,63 77,52 C78,44 77.5,38 77,33 Z"
+          fill="#e2b287" opacity="0.72"/>
 
-    <!-- Cheek shading -->
-    <ellipse cx="51" cy="60" rx="4.5" ry="2.6" fill="#eb9d86" opacity="0.55"/>
-    <ellipse cx="77" cy="60" rx="4.5" ry="2.6" fill="#eb9d86" opacity="0.55"/>
+    <!-- Retro 1950s ink-outlined rosy cheek ovals -->
+    <ellipse cx="50.5" cy="59.5" rx="4.2" ry="2.2" fill="#df886d" opacity="0.5"/>
+    <ellipse cx="77.5" cy="59.5" rx="4.2" ry="2.2" fill="#df886d" opacity="0.5"/>
 
-    <!-- Iconic swept retro blonde hair curl -->
-    <path d="M41,51
-             C38,39 42,24 54,19
-             C62,15 73,16 80,22
-             C85,20 91,23 91,30
-             C91,35 88,37 86,38
-             C88,42 87,47 85,51
-             C82,42 78,36 73,34
-             C67,39 58,41 49,39
-             C45,42 43,46 41,51 Z"
-          fill="url(#hairGrad)" stroke="#121821" stroke-width="3" stroke-linejoin="round"/>
-    <!-- Forehead wave curl -->
-    <path d="M51,27 C59,23 70,24 76,30" fill="none" stroke="#fff0a6" stroke-width="2.4" stroke-linecap="round" opacity="0.85"/>
+    <!-- Classic mid-century side-parted chestnut hair (distinct silhouette!) -->
+    <path d="M41,49
+             C38,37 42,22 57,19
+             C68,17 79,19 85,27
+             C88,33 88,41 86,49
+             C84,41 80,35 74,33
+             C67,38 56,39 48,37
+             C45,40 43,44 41,49 Z"
+          fill="#5c3a22" stroke="#16202a" stroke-width="3.1" stroke-linejoin="round"/>
+    <!-- Sharp screenprint cream highlight streak on hair -->
+    <path d="M49,27 C56,23 66,22.5 73,25.5" fill="none" stroke="#8a5a38" stroke-width="3" stroke-linecap="round"/>
 
-    <!-- Friendly retro eyes (classic wink on left eye, bright eye on right) -->
-    <path d="M52,51 C54.5,47.5 58.5,47.5 60.5,51" fill="none" stroke="#121821" stroke-width="2.8" stroke-linecap="round"/>
-    <ellipse cx="73" cy="51.5" rx="3" ry="3.8" fill="#121821"/>
-    <circle cx="72" cy="50" r="1.1" fill="#ffffff"/>
+    <!-- Original signature detail: Brass retro field goggles pushed onto forehead! -->
+    <!-- Dark leather goggle strap -->
+    <path d="M41.5,37 Q64,31 86.5,37" fill="none" stroke="#16202a" stroke-width="5.5" stroke-linecap="round"/>
+    <path d="M41.5,37 Q64,31 86.5,37" fill="none" stroke="#85522d" stroke-width="2.5" stroke-linecap="round"/>
+    <!-- Left lens bezel + teal glass -->
+    <circle cx="54.5" cy="33.5" r="7.5" fill="#e6b032" stroke="#16202a" stroke-width="2.5"/>
+    <circle cx="54.5" cy="33.5" r="4.6" fill="#63b6cc" stroke="#16202a" stroke-width="1.6"/>
+    <path d="M52,31.5 L55.5,30" stroke="#f3e6c6" stroke-width="1.8" stroke-linecap="round"/>
+    <!-- Center bridge -->
+    <rect x="61.5" y="32" width="5" height="3.2" rx="1" fill="#e6b032" stroke="#16202a" stroke-width="1.6"/>
+    <!-- Right lens bezel + teal glass -->
+    <circle cx="73.5" cy="33.5" r="7.5" fill="#e6b032" stroke="#16202a" stroke-width="2.5"/>
+    <circle cx="73.5" cy="33.5" r="4.6" fill="#63b6cc" stroke="#16202a" stroke-width="1.6"/>
+    <path d="M71,31.5 L74.5,30" stroke="#f3e6c6" stroke-width="1.8" stroke-linecap="round"/>
 
-    <!-- Eyebrows -->
-    <path d="M50,43.5 C53.5,41 58,41 61,43" fill="none" stroke="#b87e12" stroke-width="2.4" stroke-linecap="round"/>
-    <path d="M68,43 C71,41 75.5,41 78.5,43.5" fill="none" stroke="#b87e12" stroke-width="2.4" stroke-linecap="round"/>
+    <!-- Expressive 1950s cartoon eyebrows -->
+    <path d="M49.5,45 C52.5,42.5 56.5,42.5 59.5,44.5" fill="none" stroke="#16202a" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M68.5,44.5 C71.5,42.5 75.5,42.5 78.5,45" fill="none" stroke="#16202a" stroke-width="2.5" stroke-linecap="round"/>
 
-    <!-- Little retro nose -->
-    <path d="M64,53 C66,56 66,59 62.5,59.5" fill="none" stroke="#121821" stroke-width="2.2" stroke-linecap="round"/>
+    <!-- Vintage oval eyes (both bright & cheerful, 1950s pamphlet ink style) -->
+    <ellipse cx="54.5" cy="51.5" rx="2.7" ry="3.7" fill="#16202a"/>
+    <circle cx="53.6" cy="50" r="1.0" fill="#f3e6c6"/>
+    <ellipse cx="73.5" cy="51.5" rx="2.7" ry="3.7" fill="#16202a"/>
+    <circle cx="72.6" cy="50" r="1.0" fill="#f3e6c6"/>
 
-    <!-- Big cheerful smile -->
-    <path d="M53.5,63.5 C58,72 70,72 74.5,63.5 Z" fill="#ffffff" stroke="#121821" stroke-width="2.4" stroke-linejoin="round"/>
+    <!-- Simple crisp ink nose hook -->
+    <path d="M64,51.5 C66.2,55 66.2,58 62.6,58.6" fill="none" stroke="#16202a" stroke-width="2.3" stroke-linecap="round"/>
 
-    <!-- Back arm sleeve hinting at holding journal -->
-    <path d="M27,108 C30,96 36,92 43,92" fill="none" stroke="#121821" stroke-width="2.5" stroke-linecap="round"/>
+    <!-- Big enthusiastic vintage pamphlet grin -->
+    <path d="M52,62 C57,71.5 71,71.5 76,62 Z" fill="#f3e6c6" stroke="#16202a" stroke-width="2.6" stroke-linejoin="round"/>
+    <!-- Subtle inner tooth line -->
+    <path d="M55,65.5 Q64,67.5 73,65.5" fill="none" stroke="#16202a" stroke-width="1.2" opacity="0.5"/>
 
-    <!-- Stitched Leather Field Journal held in front -->
+    <!-- ===== STITCHED LEATHER FIELD JOURNAL ===== -->
     <g transform="translate(56,97) rotate(-7)">
-      <!-- Cream pages peeking at top/right -->
-      <rect x="-25" y="-20" width="52" height="39" rx="3" fill="#f3ead4" stroke="#121821" stroke-width="2.6"/>
-      <!-- Leather front cover -->
-      <rect x="-28" y="-17" width="50" height="38" rx="4" fill="url(#leatherGrad)" stroke="#121821" stroke-width="2.8"/>
-      <!-- Spine band -->
-      <rect x="-28" y="-17" width="10" height="38" rx="3" fill="#3a2110" stroke="#121821" stroke-width="2.4"/>
-      <!-- Dashed saddle stitching -->
-      <rect x="-15" y="-13.5" width="33.5" height="31" rx="2"
-            fill="none" stroke="#e4bc72" stroke-width="1.3" stroke-dasharray="3,2.6" opacity="0.9"/>
+      <!-- Cream pages edge -->
+      <rect x="-25" y="-20" width="52" height="39" rx="2.5" fill="#f3e6c6" stroke="#16202a" stroke-width="2.8"/>
+      <!-- Page hatch lines -->
+      <line x1="23" y1="-15" x2="23" y2="14" stroke="#16202a" stroke-width="1" opacity="0.35"/>
+      <!-- Front cover (2-tone flat leather) -->
+      <rect x="-28" y="-17" width="50" height="38" rx="3.5" fill="#824f2a" stroke="#16202a" stroke-width="3"/>
+      <!-- Spine dark leather band -->
+      <rect x="-28" y="-17" width="10" height="38" rx="2.5" fill="#4f2d16" stroke="#16202a" stroke-width="2.5"/>
+      <!-- Flat diagonal cel shadow across bottom-right cover -->
+      <polygon points="-18,21 22,-2 22,21" fill="#633a1d" opacity="0.55"/>
+      <!-- Saddle stitches -->
+      <rect x="-15" y="-13.5" width="33.5" height="31" rx="1.5"
+            fill="none" stroke="#f0c96f" stroke-width="1.5" stroke-dasharray="3.2,2.6"/>
       <!-- Brass corner brackets -->
-      <path d="M13,-17 L20,-17 Q22,-17 22,-15 L22,-8 L18,-8 L18,-13 L13,-13 Z" fill="url(#goldTrim)" stroke="#121821" stroke-width="1.2"/>
-      <path d="M13,21 L20,21 Q22,21 22,19 L22,12 L18,12 L18,17 L13,17 Z" fill="url(#goldTrim)" stroke="#121821" stroke-width="1.2"/>
-      <!-- Embossed small gold emblem on journal cover -->
-      <circle cx="2" cy="1" r="6.5" fill="none" stroke="#f0b92b" stroke-width="1.8" opacity="0.95"/>
-      <path d="M-1,-1.5 L2,4.5 L5,-1.5" fill="none" stroke="#f0b92b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-      <!-- Ribbon bookmark peeking down -->
-      <polygon points="-2,20 4,20 4,28 1,25 -2,28" fill="#2ec4ff" stroke="#121821" stroke-width="1.4"/>
+      <path d="M13,-17 L20,-17 Q22,-17 22,-15 L22,-8 L18,-8 L18,-13 L13,-13 Z"
+            fill="#e6b032" stroke="#16202a" stroke-width="1.5" stroke-linejoin="round"/>
+      <path d="M13,21 L20,21 Q22,21 22,19 L22,12 L18,12 L18,17 L13,17 Z"
+            fill="#e6b032" stroke="#16202a" stroke-width="1.5" stroke-linejoin="round"/>
+      <!-- Stamped VaultLog V emblem -->
+      <circle cx="2" cy="1.5" r="7.2" fill="#4f2d16" stroke="#e6b032" stroke-width="2"/>
+      <path d="M-1.3,-1.2 L2,5.0 L5.3,-1.2" fill="none" stroke="#f3e6c6" stroke-width="2.1"
+            stroke-linecap="round" stroke-linejoin="round"/>
+      <!-- Bookmark ribbon -->
+      <polygon points="-2,20 4,20 4,28 1,24.8 -2,28" fill="#d44e3b" stroke="#16202a" stroke-width="1.6" stroke-linejoin="round"/>
     </g>
 
-    <!-- Stylized hands gripping left & right edges of the journal -->
-    <ellipse cx="32" cy="102" rx="6.5" ry="5.5" transform="rotate(-12 32 102)"
-             fill="#f8d8ba" stroke="#121821" stroke-width="2.6"/>
-    <!-- Angled gold fountain pen tucked behind fingers of right hand -->
-    <g transform="translate(87,82) rotate(32)">
-      <rect x="-3" y="-14" width="6" height="22" rx="2" fill="url(#goldTrim)" stroke="#121821" stroke-width="2"/>
-      <polygon points="-3,8 3,8 0,15" fill="#e6ecf2" stroke="#121821" stroke-width="1.8" stroke-linejoin="round"/>
-      <rect x="-3.4" y="-10" width="6.8" height="3" fill="#184d82"/>
+    <!-- Bold ink-outlined cartoon hands -->
+    <ellipse cx="31.5" cy="102" rx="7" ry="5.8" transform="rotate(-12 31.5 102)"
+             fill="#f6d5b2" stroke="#16202a" stroke-width="2.9"/>
+    <path d="M29,99.5 C31,98 33.5,98.5 34.5,100" fill="none" stroke="#16202a" stroke-width="1.4" stroke-linecap="round"/>
+
+    <!-- Retro fountain pen behind right hand -->
+    <g transform="translate(88,78) rotate(30)">
+      <rect x="-3.4" y="-15" width="6.8" height="23" rx="2" fill="#e6b032" stroke="#16202a" stroke-width="2.3"/>
+      <rect x="-3.4" y="-10" width="6.8" height="3.2" fill="#d44e3b" stroke="#16202a" stroke-width="1.4"/>
+      <polygon points="-3.4,8 3.4,8 0,16" fill="#f3e6c6" stroke="#16202a" stroke-width="2" stroke-linejoin="round"/>
     </g>
-    <ellipse cx="81" cy="96" rx="6.2" ry="5.2" transform="rotate(14 81 96)"
-             fill="#f8d8ba" stroke="#121821" stroke-width="2.6"/>
+
+    <ellipse cx="81.5" cy="95.5" rx="6.6" ry="5.5" transform="rotate(14 81.5 95.5)"
+             fill="#f6d5b2" stroke="#16202a" stroke-width="2.9"/>
   </g>
-
-  <!-- Crisp top-left glass specular glint -->
-  <path d="M22,42 C28,24 44,13 64,12" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" opacity="0.22"/>
 </svg>
