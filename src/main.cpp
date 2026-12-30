@@ -11,6 +11,7 @@
 #include <QUrl>
 
 #include "backend.h"
+#include "linenumbergutter.h"
 #include "maptileprovider.h"
 #include "portalfilepicker.h"
 #include "theme.h"
@@ -29,6 +30,7 @@ int main(int argc, char *argv[]) {
     app.setWindowIcon(QIcon::fromTheme("vaultlog", QIcon(":/vaultlog.svg")));
 
     QQuickStyle::setStyle("Material");
+    qmlRegisterType<LineNumberGutter>("VaultLog", 1, 0, "LineNumberGutter");
 
     Translator translator;
     app.installTranslator(&translator);

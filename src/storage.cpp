@@ -73,8 +73,7 @@ void Storage::setRootDir(const QString &rootDir) {
     if (!rootDir.trimmed().isEmpty()) {
         m_rootDir = QDir::cleanPath(rootDir.trimmed());
     } else {
-        const QString docs = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
-        m_rootDir = QDir::cleanPath((docs.isEmpty() ? QDir::homePath() : docs) + "/MyJournal");
+        m_rootDir = QDir::cleanPath(QDir::homePath() + "/VaultLog");
     }
 }
 

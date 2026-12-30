@@ -665,6 +665,11 @@ bool Backend::saveCurrentEntry() {
     if (m_current.title.trimmed().isEmpty())
         m_current.title = Storage::deriveTitle(m_current);
 
+    // Keep in-memory body/title intact across reload() so autosave never appends
+    // a trailing newline or resets the user's cursor while actively typing.
+    const QString inMemoryBody = m_current.body;
+    const QString inMemoryTitle = m_current.title;
+
     QString err;
     suppressSelfWatch();
     if (!m_storage.saveEntry(m_current, &err)) {
@@ -678,6 +683,10 @@ bool Backend::saveCurrentEntry() {
     }
     markDirty(false);
     reload();
+    if (m_hasSelection && m_current.body != inMemoryBody && (inMemoryBody + '\n') == m_current.body)
+        m_current.body = inMemoryBody;
+    if (m_hasSelection && m_current.title != inMemoryTitle && !inMemoryTitle.trimmed().isEmpty())
+        m_current.title = inMemoryTitle;
     emit selectionChanged();
     setStatus(tr("Saved %1").arg(QFileInfo(m_current.filePath).fileName()));
     return true;

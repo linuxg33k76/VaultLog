@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.Material
 import QtQuick.Layouts
+import VaultLog 1.0
 
 ApplicationWindow {
     id: win
@@ -119,6 +120,7 @@ ApplicationWindow {
 
     property string workspaceMode: "editor" // "editor", "map"
     property string viewMode: "split" // "edit", "split", "preview"
+    property string loadedEntryId: ""
     property bool addingTag: false
     property string contextKind: ""
     property string contextTarget: ""
@@ -293,6 +295,15 @@ ApplicationWindow {
     Connections {
         target: backend
         function onSelectionChanged() {
+            var entrySwitched = (win.loadedEntryId !== backend.selectedId);
+            if (entrySwitched) {
+                win.loadedEntryId = backend.selectedId;
+                titleField.text = backend.selectedTitle;
+                bodyEditor.text = backend.selectedBody;
+                editorScroll.contentY = 0;
+                previewScroll.contentY = 0;
+                return;
+            }
             if (titleField.text !== backend.selectedTitle && !titleField.activeFocus)
                 titleField.text = backend.selectedTitle;
             if (bodyEditor.text !== backend.selectedBody && !bodyEditor.activeFocus)
@@ -1404,8 +1415,8 @@ ApplicationWindow {
                             TextInput {
                                 id: titleField
                                 anchors.fill: parent
-                                text: backend.selectedTitle
                                 font.family: theme.titleFontFamily
+                                Component.onCompleted: text = backend.selectedTitle
                                 font.pixelSize: 20
                                 font.bold: true
                                 color: theme.pageInk
@@ -1729,17 +1740,42 @@ ApplicationWindow {
                                 Layout.fillHeight: true
                                 visible: win.viewMode === "edit" || win.viewMode === "split"
 
+                                LineNumberGutter {
+                                    id: editorLineNumbers
+                                    anchors.left: parent.left
+                                    anchors.top: parent.top
+                                    anchors.bottom: parent.bottom
+                                    width: suggestedWidth
+                                    document: bodyEditor.textDocument
+                                    font: bodyEditor.font
+                                    scrollY: editorScroll.contentY
+                                    topPadding: bodyEditor.topPadding
+                                    cursorPosition: bodyEditor.cursorPosition
+                                    textColor: theme.pageMuted
+                                    activeColor: theme.pageAccent
+                                    backgroundColor: theme.isPaperMode
+                                                     ? Qt.darker(theme.pageBg, 1.03)
+                                                     : Qt.rgba(0, 0, 0, 0.16)
+                                    dividerColor: theme.pageBorder
+                                }
+
                                 RuledPageOverlay {
-                                    anchors.fill: parent
+                                    anchors.left: editorLineNumbers.right
+                                    anchors.right: parent.right
+                                    anchors.top: parent.top
+                                    anchors.bottom: parent.bottom
                                     active: theme.isPaperMode
-                                    marginX: 12
+                                    marginX: 10
                                     topOffset: 36
                                     lineStep: 23
                                 }
 
                                 Flickable {
                                     id: editorScroll
-                                    anchors.fill: parent
+                                    anchors.left: editorLineNumbers.right
+                                    anchors.right: parent.right
+                                    anchors.top: parent.top
+                                    anchors.bottom: parent.bottom
                                     clip: true
                                     boundsBehavior: Flickable.StopAtBounds
                                     maximumFlickVelocity: 2500 * Math.max(1.0, backend.scrollSpeed * 0.6)
@@ -1755,17 +1791,22 @@ ApplicationWindow {
                                     id: bodyEditor
                                     width: editorScroll.width
                                     height: Math.max(editorScroll.height, contentHeight + topPadding + bottomPadding)
-                                    text: backend.selectedBody
                                     wrapMode: TextEdit.Wrap
                                     color: theme.pageInk
                                     selectionColor: theme.accent
                                     selectedTextColor: theme.accentForeground
                                     font.family: theme.editorFontFamily
                                     font.pixelSize: theme.isPaperMode ? 14 : 13
-                                    padding: 18
+                                    leftPadding: 12
                                     rightPadding: 22
+                                    topPadding: 18
+                                    bottomPadding: 18
                                     background: null
-                                    Component.onCompleted: backend.attachHighlighter(bodyEditor.textDocument)
+                                    Component.onCompleted: {
+                                        win.loadedEntryId = backend.selectedId;
+                                        text = backend.selectedBody;
+                                        backend.attachHighlighter(bodyEditor.textDocument);
+                                    }
 
                                     onCursorRectangleChanged: {
                                         var r = cursorRectangle;
@@ -1796,8 +1837,8 @@ ApplicationWindow {
                                         }
 
                                         Text {
-                                            x: 18
-                                            y: 18
+                                            x: bodyEditor.leftPadding
+                                            y: bodyEditor.topPadding
                                             text: qsTr("Write your thoughts in Markdown... Right-click to format or Ctrl+V to paste images.")
                                             color: theme.pageMuted
                                             font.family: theme.editorFontFamily

@@ -789,6 +789,25 @@ private slots:
         QCOMPARE(reloaded.scrollSpeed(), 3.75);
     }
 
+    void defaultStorageIsHomeVaultLogAndSavePreservesBody()
+    {
+        Storage defaultStorage;
+        QCOMPARE(defaultStorage.rootDir(), QDir::cleanPath(QDir::homePath() + "/VaultLog"));
+
+        QTemporaryDir dataDir;
+        QTemporaryDir themeDir;
+        Theme theme(themeDir.path());
+        Backend backend(&theme, nullptr, "MyJournalTests", QUuid::createUuid().toString(QUuid::Id128));
+        backend.setAutoFetchWeather(false);
+        backend.setDataRoot(dataDir.path());
+
+        backend.newEntry();
+        backend.updateBody("Typing first sentence");
+        QVERIFY(backend.saveCurrentEntry());
+        // Initial save must not inject a trailing newline into the live editor buffer.
+        QCOMPARE(backend.selectedBody(), QString("Typing first sentence"));
+    }
+
     void spellCheckerAndPersonalDictionaryWorkWithHunspell()
     {
         QTemporaryDir dictDir;
