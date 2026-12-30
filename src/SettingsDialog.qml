@@ -373,9 +373,41 @@ Dialog {
             }
 
             UiSwitch {
-                text: qsTr("Auto-detect location & weather on new entries")
+                text: qsTr("Auto-detect weather on new entries")
                 checked: backend.autoFetchWeather
                 onToggled: backend.autoFetchWeather = checked
+            }
+
+            UiSwitch {
+                text: qsTr("Auto-detect fresh location on new entries")
+                checked: backend.autoDetectLocation
+                onToggled: backend.autoDetectLocation = checked
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+                visible: backend.defaultLocation !== ""
+
+                Label {
+                    Layout.fillWidth: true
+                    text: backend.autoDetectLocation
+                          ? qsTr("Fallback location (used offline): %1").arg(backend.defaultLocation)
+                          : qsTr("Pinned default location: %1").arg(backend.defaultLocation)
+                    color: theme.muted
+                    font.pixelSize: 10
+                    wrapMode: Text.Wrap
+                }
+
+                UiButton {
+                    flat: true
+                    implicitHeight: 24
+                    leftPadding: 8
+                    rightPadding: 8
+                    text: qsTr("Clear")
+                    font.pixelSize: 10
+                    onClicked: backend.clearDefaultLocation()
+                }
             }
 
             Rectangle { Layout.fillWidth: true; height: 1; color: theme.border }

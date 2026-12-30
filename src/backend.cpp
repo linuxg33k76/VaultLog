@@ -52,6 +52,7 @@ Backend::Backend(Theme *theme, FilePicker *filePicker, const QString &settingsOr
     m_temperatureUnit = m_settings.value("weather/unit", "C").toString().toUpper() == "F"
                             ? QStringLiteral("F") : QStringLiteral("C");
     m_autoFetchWeather = m_settings.value("weather/autoFetch", true).toBool();
+    m_autoDetectLocation = m_settings.value("location/autoDetect", true).toBool();
     m_reminderEnabled = m_settings.value("notifications/enabled", false).toBool();
     m_reminderTime = m_settings.value("notifications/time", "20:00").toString();
     m_rcloneRemote = m_settings.value("cloud/rcloneRemote").toString();
@@ -123,12 +124,15 @@ Backend::Backend(Theme *theme, FilePicker *filePicker, const QString &settingsOr
 
     connect(&m_weather, &WeatherLocation::locationDetected, this,
             [this](const QString &label, double lat, double lon) {
-        m_defaultLocation = label;
-        m_defaultLatitude = lat;
-        m_defaultLongitude = lon;
-        m_settings.setValue("location/defaultName", label);
-        m_settings.setValue("location/defaultLat", lat);
-        m_settings.setValue("location/defaultLon", lon);
+        if (m_autoDetectLocation) {
+            m_defaultLocation = label;
+            m_defaultLatitude = lat;
+            m_defaultLongitude = lon;
+            m_settings.setValue("location/defaultName", label);
+            m_settings.setValue("location/defaultLat", lat);
+            m_settings.setValue("location/defaultLon", lon);
+            emit settingsChanged();
+        }
 
         if (m_hasSelection && (m_pendingLocationEntryId.isEmpty() || m_pendingLocationEntryId == m_current.id)) {
             updateLocation(label, lat, lon);
@@ -160,6 +164,22 @@ Backend::Backend(Theme *theme, FilePicker *filePicker, const QString &settingsOr
     });
 
     connect(&m_weather, &WeatherLocation::errorOccurred, this, [this](const QString &msg) {
+        // If live location detection failed on a new entry, fall back to the saved default location.
+        if (!m_pendingLocationEntryId.isEmpty()
+            && m_hasSelection
+            && m_current.id == m_pendingLocationEntryId
+            && m_current.location.isEmpty()
+            && !m_defaultLocation.isEmpty()
+            && !std::isnan(m_defaultLatitude)
+            && !std::isnan(m_defaultLongitude)) {
+            m_pendingLocationEntryId.clear();
+            updateLocation(m_defaultLocation, m_defaultLatitude, m_defaultLongitude);
+            if (m_autoFetchWeather)
+                fetchWeatherForEntry();
+            setStatus(tr("%1 — using fallback location: %2").arg(msg, m_defaultLocation));
+            return;
+        }
+        m_pendingLocationEntryId.clear();
         setStatus(msg);
     });
 
@@ -517,7 +537,10 @@ void Backend::newEntry() {
         return;
     }
 
-    if (!m_defaultLocation.isEmpty() && !std::isnan(m_defaultLatitude) && !std::isnan(m_defaultLongitude)) {
+    const bool hasSavedDefault = !m_defaultLocation.isEmpty()
+                                 && !std::isnan(m_defaultLatitude)
+                                 && !std::isnan(m_defaultLongitude);
+    if (!m_autoDetectLocation && hasSavedDefault) {
         created.location = m_defaultLocation;
         created.latitude = m_defaultLatitude;
         created.longitude = m_defaultLongitude;
@@ -537,12 +560,13 @@ void Backend::newEntry() {
             tr("You have journaled for %1 consecutive days.").arg(m_streaks.currentStreak));
     }
 
-    if (m_autoFetchWeather) {
-        if (!std::isnan(m_current.latitude) && !std::isnan(m_current.longitude)) {
+    if (m_autoDetectLocation) {
+        detectLocationForEntry();
+    } else if (m_autoFetchWeather) {
+        if (!std::isnan(m_current.latitude) && !std::isnan(m_current.longitude))
             fetchWeatherForEntry();
-        } else {
+        else
             detectLocationForEntry();
-        }
     }
 
     setStatus(tr("Created %1").arg(QFileInfo(created.filePath).fileName()));
@@ -693,26 +717,65 @@ bool Backend::saveCurrentEntry() {
 }
 
 bool Backend::deleteCurrentEntry() {
-    m_autosaveTimer.stop();
     if (!m_hasSelection)
         return false;
+    return deleteEntryById(m_current.id);
+}
+
+bool Backend::deleteEntryById(const QString &id) {
+    if (id.trimmed().isEmpty())
+        return false;
+
+    const bool deletingCurrent = (m_hasSelection && m_current.id == id);
+    if (deletingCurrent)
+        m_autosaveTimer.stop();
+
+    JournalEntry target;
+    bool found = false;
+    if (deletingCurrent) {
+        target = m_current;
+        found = true;
+    } else {
+        const auto it = std::find_if(m_allEntries.cbegin(), m_allEntries.cend(),
+                                     [&id](const JournalEntry &e) { return e.id == id; });
+        if (it != m_allEntries.cend()) {
+            target = *it;
+            found = true;
+        }
+    }
+
+    if (!found) {
+        setStatus(tr("Could not find entry to delete."));
+        return false;
+    }
 
     QString err;
     suppressSelfWatch();
-    if (!m_storage.deleteEntry(m_current, &err)) {
+    if (!m_storage.deleteEntry(target, &err)) {
         setStatus(err);
         return false;
     }
 
-    m_hasSelection = false;
-    m_current = {};
-    if (m_externalUpdateAvailable) {
-        m_externalUpdateAvailable = false;
-        emit syncStateChanged();
+    if (deletingCurrent) {
+        m_hasSelection = false;
+        m_current = {};
+        if (m_externalUpdateAvailable) {
+            m_externalUpdateAvailable = false;
+            emit syncStateChanged();
+        }
+        markDirty(false);
+        reload();
+    } else {
+        const bool preserveDirty = m_dirty && m_hasSelection;
+        const JournalEntry unsavedCurrent = m_current;
+        reload();
+        if (preserveDirty && m_hasSelection && m_current.id == unsavedCurrent.id) {
+            m_current = unsavedCurrent;
+            markDirty(true);
+            emit selectionChanged();
+        }
     }
-    markDirty(false);
-    reload();
-    setStatus(tr("Entry deleted."));
+    setStatus(tr("Deleted \"%1\".").arg(target.title.isEmpty() ? QFileInfo(target.filePath).fileName() : target.title));
     return true;
 }
 
@@ -1771,6 +1834,27 @@ void Backend::setAutoFetchWeather(bool enabled) {
     m_autoFetchWeather = enabled;
     m_settings.setValue("weather/autoFetch", m_autoFetchWeather);
     emit settingsChanged();
+}
+
+void Backend::setAutoDetectLocation(bool enabled) {
+    if (enabled == m_autoDetectLocation)
+        return;
+    m_autoDetectLocation = enabled;
+    m_settings.setValue("location/autoDetect", m_autoDetectLocation);
+    emit settingsChanged();
+}
+
+void Backend::clearDefaultLocation() {
+    if (m_defaultLocation.isEmpty() && std::isnan(m_defaultLatitude) && std::isnan(m_defaultLongitude))
+        return;
+    m_defaultLocation.clear();
+    m_defaultLatitude = std::numeric_limits<double>::quiet_NaN();
+    m_defaultLongitude = std::numeric_limits<double>::quiet_NaN();
+    m_settings.remove("location/defaultName");
+    m_settings.remove("location/defaultLat");
+    m_settings.remove("location/defaultLon");
+    emit settingsChanged();
+    setStatus(tr("Cleared saved default location."));
 }
 
 void Backend::setReminderEnabled(bool enabled) {

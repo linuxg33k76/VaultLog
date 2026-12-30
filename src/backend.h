@@ -87,6 +87,8 @@ class Backend : public QObject {
     Q_PROPERTY(double scrollSpeed READ scrollSpeed WRITE setScrollSpeed NOTIFY settingsChanged)
     Q_PROPERTY(QString temperatureUnit READ temperatureUnit WRITE setTemperatureUnit NOTIFY settingsChanged)
     Q_PROPERTY(bool autoFetchWeather READ autoFetchWeather WRITE setAutoFetchWeather NOTIFY settingsChanged)
+    Q_PROPERTY(bool autoDetectLocation READ autoDetectLocation WRITE setAutoDetectLocation NOTIFY settingsChanged)
+    Q_PROPERTY(QString defaultLocation READ defaultLocation NOTIFY settingsChanged)
     Q_PROPERTY(bool reminderEnabled READ reminderEnabled WRITE setReminderEnabled NOTIFY settingsChanged)
     Q_PROPERTY(QString reminderTime READ reminderTime WRITE setReminderTime NOTIFY settingsChanged)
     Q_PROPERTY(QString rcloneRemote READ rcloneRemote WRITE setRcloneRemote NOTIFY settingsChanged)
@@ -197,6 +199,10 @@ public:
     void setTemperatureUnit(const QString &unit);
     bool autoFetchWeather() const { return m_autoFetchWeather; }
     void setAutoFetchWeather(bool enabled);
+    bool autoDetectLocation() const { return m_autoDetectLocation; }
+    void setAutoDetectLocation(bool enabled);
+    QString defaultLocation() const { return m_defaultLocation; }
+    Q_INVOKABLE void clearDefaultLocation();
     bool reminderEnabled() const { return m_reminderEnabled; }
     void setReminderEnabled(bool enabled);
     QString reminderTime() const { return m_reminderTime; }
@@ -242,6 +248,7 @@ public:
     Q_INVOKABLE void moveEntryToJournal(const QString &journal);
     Q_INVOKABLE bool saveCurrentEntry();
     Q_INVOKABLE bool deleteCurrentEntry();
+    Q_INVOKABLE bool deleteEntryById(const QString &id);
 
     Q_INVOKABLE bool createJournal(const QString &name, const QString &icon = QString());
     Q_INVOKABLE bool renameJournal(const QString &oldName, const QString &newName);
@@ -389,6 +396,7 @@ private:
     double m_scrollSpeed = 2.5;
     QString m_temperatureUnit = QStringLiteral("C");
     bool m_autoFetchWeather = true;
+    bool m_autoDetectLocation = true;
     bool m_reminderEnabled = false;
     QString m_reminderTime = QStringLiteral("20:00");
     QString m_rcloneRemote;

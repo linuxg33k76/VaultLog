@@ -808,6 +808,81 @@ private slots:
         QCOMPARE(backend.selectedBody(), QString("Typing first sentence"));
     }
 
+    void autoDetectLocationTogglePersistsAndControlsDefaultFallback()
+    {
+        QTemporaryDir dataDir;
+        QTemporaryDir themeDir;
+        Theme theme(themeDir.path());
+        const QString settingsApp = QUuid::createUuid().toString(QUuid::Id128);
+
+        // Seed a saved default location in QSettings for this isolated test app.
+        {
+            QSettings seeded("MyJournalTests", settingsApp);
+            seeded.setValue("location/defaultName", "Old City, CO");
+            seeded.setValue("location/defaultLat", 39.7392);
+            seeded.setValue("location/defaultLon", -104.9903);
+        }
+
+        Backend backend(&theme, nullptr, "MyJournalTests", settingsApp);
+        backend.setDataRoot(dataDir.path());
+        backend.setAutoFetchWeather(false);
+
+        // Auto-detect defaults to true: new entries do NOT immediately stamp the stale default location.
+        QVERIFY(backend.autoDetectLocation());
+        QCOMPARE(backend.defaultLocation(), QString("Old City, CO"));
+        backend.newEntry();
+        QCOMPARE(backend.selectedLocation(), QString());
+
+        // Switching to pinned mode (autoDetectLocation = false) persists and pre-fills the saved default.
+        backend.setAutoDetectLocation(false);
+        Backend pinned(&theme, nullptr, "MyJournalTests", settingsApp);
+        pinned.setDataRoot(dataDir.path());
+        pinned.setAutoFetchWeather(false);
+        QVERIFY(!pinned.autoDetectLocation());
+        pinned.newEntry();
+        QCOMPARE(pinned.selectedLocation(), QString("Old City, CO"));
+
+        // Clearing the default removes it cleanly.
+        pinned.clearDefaultLocation();
+        QCOMPARE(pinned.defaultLocation(), QString());
+    }
+
+    void deleteEntryByIdDeletesExactTargetWithoutAffectingOtherEntry()
+    {
+        QTemporaryDir dataDir;
+        QTemporaryDir themeDir;
+        Theme theme(themeDir.path());
+        Backend backend(&theme, nullptr, "MyJournalTests", QUuid::createUuid().toString(QUuid::Id128));
+        backend.setAutoFetchWeather(false);
+        backend.setDataRoot(dataDir.path());
+
+        backend.newEntry();
+        backend.updateTitle("First Entry");
+        backend.updateBody("Keep this entry");
+        QVERIFY(backend.saveCurrentEntry());
+        const QString firstId = backend.selectedId();
+        const QString firstPath = backend.selectedFilePath();
+
+        backend.newEntry();
+        backend.updateTitle("Second Entry");
+        backend.updateBody("Delete this entry");
+        QVERIFY(backend.saveCurrentEntry());
+        const QString secondId = backend.selectedId();
+        const QString secondPath = backend.selectedFilePath();
+
+        // Keep first entry selected and dirty, then delete the second entry explicitly by ID.
+        backend.selectEntry(firstId);
+        backend.updateBody("Keep this entry (edited)");
+        QVERIFY(backend.dirty());
+        QVERIFY(backend.deleteEntryById(secondId));
+        QVERIFY(QFileInfo::exists(firstPath));
+        QVERIFY(!QFileInfo::exists(secondPath));
+        QCOMPARE(backend.selectedId(), firstId);
+        QCOMPARE(backend.selectedBody(), QString("Keep this entry (edited)"));
+        QVERIFY(backend.dirty());
+        QCOMPARE(backend.entries().size(), 1);
+    }
+
     void spellCheckerAndPersonalDictionaryWorkWithHunspell()
     {
         QTemporaryDir dictDir;

@@ -124,6 +124,7 @@ ApplicationWindow {
     property bool addingTag: false
     property string contextKind: ""
     property string contextTarget: ""
+    property string contextTargetTitle: ""
     readonly property bool isTypingInTextInput:
         activeFocusItem instanceof TextEdit || activeFocusItem instanceof TextInput
 
@@ -160,9 +161,10 @@ ApplicationWindow {
         compactContextMenu.openAt(gx, gy, win.width, win.height);
     }
 
-    function openEntryContextMenu(entryId, gx, gy) {
+    function openEntryContextMenu(entryId, entryTitle, gx, gy) {
         contextKind = "entry";
         contextTarget = entryId;
+        contextTargetTitle = entryTitle || "";
         compactContextMenu.items = [
             { action: "e_open", text: qsTr("Open Entry") },
             { action: "e_meta", text: qsTr("Date, Location & Weather...") },
@@ -1036,7 +1038,7 @@ ApplicationWindow {
                                 }
                                 onContextMenuRequested: function(gx, gy) {
                                     if (modelData)
-                                        win.openEntryContextMenu(modelData.id, gx, gy);
+                                        win.openEntryContextMenu(modelData.id, modelData.title, gx, gy);
                                 }
                             }
 
@@ -2199,8 +2201,7 @@ ApplicationWindow {
                     backend.selectEntry(win.contextTarget);
                     exportPdfDialog.open();
                 } else if (action === "e_delete") {
-                    backend.selectEntry(win.contextTarget);
-                    deleteConfirmDialog.openForCurrent();
+                    deleteConfirmDialog.openForEntry(win.contextTarget, win.contextTargetTitle);
                 } else if (action === "p_copy") {
                     previewArea.copy();
                 } else if (action === "p_edit") {
@@ -2247,11 +2248,21 @@ ApplicationWindow {
             Material.accent: theme.accent
             Material.roundedScale: theme.radius
 
+            property string targetEntryId: ""
+            property string targetEntryTitle: ""
+
             function openForCurrent() {
-                if (backend.hasSelection) {
-                    open();
-                    cancelDelBtn.forceActiveFocus();
-                }
+                if (backend.hasSelection)
+                    openForEntry(backend.selectedId, backend.selectedTitle);
+            }
+
+            function openForEntry(entryId, entryTitle) {
+                if (!entryId || entryId === "")
+                    return;
+                targetEntryId = entryId;
+                targetEntryTitle = entryTitle || "";
+                open();
+                cancelDelBtn.forceActiveFocus();
             }
 
             background: Rectangle {
@@ -2268,7 +2279,7 @@ ApplicationWindow {
                 Label {
                     Layout.fillWidth: true
                     text: qsTr("Are you sure you want to delete \"%1\"?")
-                              .arg(backend.selectedTitle !== "" ? backend.selectedTitle : qsTr("Untitled Entry"))
+                              .arg(deleteConfirmDialog.targetEntryTitle !== "" ? deleteConfirmDialog.targetEntryTitle : qsTr("Untitled Entry"))
                     color: theme.foreground
                     font.pixelSize: 12
                     font.bold: true
@@ -2324,7 +2335,7 @@ ApplicationWindow {
                         HoverHandler { id: confirmDelHover }
                         TapHandler {
                             onTapped: {
-                                backend.deleteCurrentEntry();
+                                backend.deleteEntryById(deleteConfirmDialog.targetEntryId);
                                 deleteConfirmDialog.close();
                             }
                         }

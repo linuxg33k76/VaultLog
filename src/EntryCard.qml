@@ -214,7 +214,10 @@ Item {
         }
 
         HoverHandler { id: hoverHandler }
-        TapHandler { onTapped: root.clicked() }
+        TapHandler {
+            acceptedButtons: Qt.LeftButton
+            onTapped: root.clicked()
+        }
         TapHandler {
             acceptedButtons: Qt.RightButton
             onTapped: function(eventPoint) {
