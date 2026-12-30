@@ -16,11 +16,14 @@
 #include <QFileSystemWatcher>
 #include <QObject>
 #include <QPointer>
+#include <QQuickTextDocument>
 #include <QSet>
 #include <QSettings>
 #include <QThread>
 #include <QTimer>
 #include <QVariantList>
+
+class QDir;
 
 class Backend : public QObject {
     Q_OBJECT
@@ -240,6 +243,9 @@ public:
     Q_INVOKABLE void selectEntry(const QString &id);
     Q_INVOKABLE void updateTitle(const QString &title);
     Q_INVOKABLE void updateBody(const QString &body);
+    Q_INVOKABLE bool updateBodyFromDocument(QQuickTextDocument *doc);
+    Q_INVOKABLE bool applyRichTextFormat(QQuickTextDocument *doc, int selectionStart, int selectionEnd,
+                                         const QString &formatAction);
     Q_INVOKABLE bool updateDateTimeStrings(const QString &dateStr, const QString &timeStr);
     Q_INVOKABLE void updateLocation(const QString &label, double latitude, double longitude);
     Q_INVOKABLE void updateWeather(const QString &weatherText);
@@ -341,6 +347,9 @@ signals:
     void pdfExportSucceeded(const QString &outputPath);
 
 private:
+    bool isAssetSharedByOtherEntry(const QString &targetEntryFilePath,
+                                   const QDir &entryDir,
+                                   const QString &targetAbsAssetPath) const;
     void rebuildFilteredEntries(bool syncSelectionToFilter = false);
     void recomputeStreaks();
     void setStatus(const QString &msg);

@@ -2,8 +2,20 @@
 
 #include <QDir>
 #include <QFileInfo>
+#include <QFont>
 #include <QImageReader>
 #include <QRegularExpression>
+#include <QTextBlock>
+#include <QTextBlockFormat>
+#include <QTextCharFormat>
+#include <QTextDocument>
+#include <QTextFragment>
+#include <QTextFrame>
+#include <QTextImageFormat>
+#include <QTextList>
+#include <QTextListFormat>
+#include <QTextTable>
+#include <QTextTableCell>
 #include <QUrl>
 
 namespace {
@@ -459,4 +471,246 @@ QString MarkdownPreview::toHtml(const QString &markdown,
     flushAllOpenBlocks();
     html += QStringLiteral("</div>");
     return html;
+}
+
+namespace {
+
+QString relativizeAssetUrl(const QString &rawUrl, const QString &entryDirPath) {
+    QString url = rawUrl.trimmed();
+    if (url.startsWith("file://") && !entryDirPath.isEmpty()) {
+        const QString local = QDir::cleanPath(QUrl(url).toLocalFile());
+        const QDir entryDir(entryDirPath);
+        const QString rel = QDir::fromNativeSeparators(entryDir.relativeFilePath(local));
+        if (rel.startsWith("Assets/"))
+            return rel;
+    }
+    return url;
+}
+
+bool isMonospaceCharFormat(const QTextCharFormat &cf) {
+    if (cf.fontFixedPitch())
+        return true;
+    const QStringList families = cf.fontFamilies().toStringList();
+    for (const QString &f : families) {
+        if (f.contains("mono", Qt::CaseInsensitive) || f.contains("courier", Qt::CaseInsensitive))
+            return true;
+    }
+    return false;
+}
+
+QString serializeBlockInline(const QTextBlock &block,
+                             const QString &entryDirPath,
+                             bool forcePlain = false,
+                             bool stripOuterStrike = false,
+                             bool stripOuterItalic = false) {
+    QString out;
+    for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it) {
+        const QTextFragment frag = it.fragment();
+        if (!frag.isValid())
+            continue;
+        const QTextCharFormat cf = frag.charFormat();
+
+        if (cf.isImageFormat()) {
+            const QTextImageFormat img = cf.toImageFormat();
+            const QString src = relativizeAssetUrl(img.name(), entryDirPath);
+            QString alt = img.property(QTextFormat::ImageAltText).toString();
+            if (alt.isEmpty())
+                alt = img.property(QTextFormat::ImageTitle).toString();
+            out += QString("![%1](%2)").arg(alt, src);
+            continue;
+        }
+
+        QString text = frag.text();
+        text.replace(QChar::ObjectReplacementCharacter, QString());
+        text.replace(QChar::Nbsp, QChar(' '));
+        text.replace(QChar::LineSeparator, QChar('\n'));
+        if (text.isEmpty())
+            continue;
+
+        if (forcePlain) {
+            out += text;
+            continue;
+        }
+
+        if (isMonospaceCharFormat(cf)) {
+            QString inner = text;
+            if (inner.startsWith(' ') && inner.endsWith(' ') && inner.size() >= 2)
+                inner = inner.mid(1, inner.size() - 2);
+            if (!inner.isEmpty())
+                out += '`' + inner + '`';
+            continue;
+        }
+
+        const bool isLink = cf.isAnchor() && !cf.anchorHref().isEmpty();
+        if (isLink) {
+            const QString href = relativizeAssetUrl(cf.anchorHref(), entryDirPath);
+            out += QString("[%1](%2)").arg(text, href);
+            continue;
+        }
+
+        // Preserve leading/trailing spaces outside Markdown emphasis delimiters.
+        int lead = 0;
+        while (lead < text.size() && text[lead] == ' ')
+            ++lead;
+        int trail = 0;
+        while (trail < text.size() - lead && text[text.size() - 1 - trail] == ' ')
+            ++trail;
+        const QString leadWs = text.left(lead);
+        const QString trailWs = text.right(trail);
+        const QString core = text.mid(lead, text.size() - lead - trail);
+
+        if (core.isEmpty() || core == "\n") {
+            out += text;
+            continue;
+        }
+
+        const bool isBold = cf.fontWeight() >= QFont::Bold;
+        const bool isItalic = cf.fontItalic() && !stripOuterItalic;
+        const bool isUnderline = cf.fontUnderline() && !isLink;
+        const bool isStrike = cf.fontStrikeOut() && !stripOuterStrike;
+
+        QString wrapped = core;
+        if (isUnderline)
+            wrapped = "<u>" + wrapped + "</u>";
+        if (isStrike)
+            wrapped = "~~" + wrapped + "~~";
+        if (isItalic)
+            wrapped = "*" + wrapped + "*";
+        if (isBold)
+            wrapped = "**" + wrapped + "**";
+
+        out += leadWs + wrapped + trailWs;
+    }
+    return out;
+}
+
+QString serializeFrameChildren(const QTextFrame *frame, const QString &entryDirPath) {
+    QStringList sections;
+    QTextFrame::iterator it = frame->begin();
+    bool prevWasListItem = false;
+
+    while (!it.atEnd()) {
+        if (QTextFrame *childFrame = it.currentFrame()) {
+            prevWasListItem = false;
+            if (auto *table = qobject_cast<QTextTable *>(childFrame)) {
+                if (table->columns() == 1 && table->rows() >= 1) {
+                    // Shaded fenced code block table from toHtml()
+                    QStringList codeLines;
+                    const QTextTableCell cell = table->cellAt(0, 0);
+                    for (auto cit = cell.begin(); !cit.atEnd(); ++cit) {
+                        const QTextBlock b = cit.currentBlock();
+                        if (b.isValid()) {
+                            QString line = b.text();
+                            line.replace(QChar::Nbsp, QChar(' '));
+                            line.replace(QChar::LineSeparator, QChar('\n'));
+                            codeLines.append(line);
+                        }
+                    }
+                    sections.append(QString("```\n%1\n```").arg(codeLines.join('\n')));
+                } else if (table->columns() == 2 && table->rows() >= 1) {
+                    // Accent-bar blockquote table from toHtml()
+                    QStringList quoteLines;
+                    const QTextTableCell cell = table->cellAt(0, 1);
+                    for (auto cit = cell.begin(); !cit.atEnd(); ++cit) {
+                        const QTextBlock b = cit.currentBlock();
+                        if (b.isValid()) {
+                            const QString inner = serializeBlockInline(b, entryDirPath, false, false, true);
+                            for (const QString &part : inner.split('\n'))
+                                quoteLines.append("> " + part);
+                        }
+                    }
+                    sections.append(quoteLines.join('\n'));
+                } else {
+                    sections.append(serializeFrameChildren(childFrame, entryDirPath));
+                }
+            } else {
+                const QString nested = serializeFrameChildren(childFrame, entryDirPath);
+                if (!nested.isEmpty())
+                    sections.append(nested);
+            }
+            ++it;
+            continue;
+        }
+
+        const QTextBlock block = it.currentBlock();
+        if (!block.isValid()) {
+            ++it;
+            continue;
+        }
+
+        const QTextBlockFormat bf = block.blockFormat();
+        if (bf.hasProperty(QTextFormat::BlockTrailingHorizontalRulerWidth)) {
+            prevWasListItem = false;
+            sections.append(QStringLiteral("---"));
+            ++it;
+            continue;
+        }
+
+        const int headingLevel = bf.headingLevel();
+        if (headingLevel > 0) {
+            prevWasListItem = false;
+            const QString text = serializeBlockInline(block, entryDirPath, true).trimmed();
+            if (!text.isEmpty())
+                sections.append(QString(qBound(1, headingLevel, 6), '#') + " " + text);
+            ++it;
+            continue;
+        }
+
+        if (QTextList *list = block.textList()) {
+            const QTextListFormat::Style style = list->format().style();
+            const bool isOrdered = (style == QTextListFormat::ListDecimal
+                                    || style == QTextListFormat::ListLowerAlpha
+                                    || style == QTextListFormat::ListUpperAlpha
+                                    || style == QTextListFormat::ListLowerRoman
+                                    || style == QTextListFormat::ListUpperRoman);
+            QString rawCheck = block.text();
+            rawCheck.replace(QChar::Nbsp, QChar(' '));
+            const QString trimmedCheck = rawCheck.trimmed();
+            const bool isChecked = trimmedCheck.startsWith(QChar(0x2611));
+            const bool isUnchecked = trimmedCheck.startsWith(QChar(0x2610));
+
+            QString line;
+            if (isOrdered) {
+                const int num = list->itemNumber(block) + 1;
+                line = QString("%1. %2").arg(num).arg(serializeBlockInline(block, entryDirPath));
+            } else if (isChecked || isUnchecked) {
+                QString itemText = serializeBlockInline(block, entryDirPath, false, isChecked, false);
+                itemText.remove(QRegularExpression(QStringLiteral("^\\s*[\\x{2611}\\x{2610}]\\s*")));
+                line = QString("- [%1] %2").arg(isChecked ? "x" : " ", itemText);
+            } else {
+                line = "- " + serializeBlockInline(block, entryDirPath);
+            }
+
+            if (prevWasListItem && !sections.isEmpty())
+                sections.last() += "\n" + line;
+            else
+                sections.append(line);
+            prevWasListItem = true;
+            ++it;
+            continue;
+        }
+
+        prevWasListItem = false;
+        const QString plain = block.text();
+        const bool onlyNbsp = !plain.isEmpty() && QString(plain).remove(QChar::Nbsp).trimmed().isEmpty();
+        if (onlyNbsp || plain.isEmpty()) {
+            ++it;
+            continue;
+        }
+
+        const QString inlineMd = serializeBlockInline(block, entryDirPath);
+        if (!inlineMd.trimmed().isEmpty())
+            sections.append(inlineMd);
+        ++it;
+    }
+
+    return sections.join(QStringLiteral("\n\n"));
+}
+
+} // namespace
+
+QString MarkdownPreview::documentToMarkdown(const QTextDocument *doc, const QString &entryDirPath) {
+    if (!doc)
+        return {};
+    return serializeFrameChildren(doc->rootFrame(), entryDirPath).trimmed();
 }

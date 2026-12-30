@@ -121,7 +121,21 @@ ApplicationWindow {
     property string workspaceMode: "editor" // "editor", "map"
     property string viewMode: "split" // "edit", "split", "preview"
     property string loadedEntryId: ""
+    property bool syncingPreview: false
+    property real lastPreviewWidth: 0
     property bool addingTag: false
+
+    function syncPreviewFromBackend(force) {
+        if (win.viewMode === "edit")
+            return;
+        if (previewArea.activeFocus && !force)
+            return;
+        var w = Math.max(200, Math.floor(previewScroll.width - 44));
+        win.syncingPreview = true;
+        previewArea.text = backend.previewHtmlForWidth(w);
+        win.lastPreviewWidth = w;
+        win.syncingPreview = false;
+    }
     property string contextKind: ""
     property string contextTarget: ""
     property string contextTargetTitle: ""
@@ -294,6 +308,19 @@ ApplicationWindow {
         }
     }
 
+    onViewModeChanged: {
+        if (viewMode === "preview" || viewMode === "split")
+            Qt.callLater(function() { win.syncPreviewFromBackend(true); });
+    }
+
+    Connections {
+        target: theme
+        function onChanged() {
+            if (!previewArea.activeFocus)
+                win.syncPreviewFromBackend(false);
+        }
+    }
+
     Connections {
         target: backend
         function onSelectionChanged() {
@@ -302,6 +329,7 @@ ApplicationWindow {
                 win.loadedEntryId = backend.selectedId;
                 titleField.text = backend.selectedTitle;
                 bodyEditor.text = backend.selectedBody;
+                win.syncPreviewFromBackend(true);
                 editorScroll.contentY = 0;
                 previewScroll.contentY = 0;
                 return;
@@ -310,6 +338,8 @@ ApplicationWindow {
                 titleField.text = backend.selectedTitle;
             if (bodyEditor.text !== backend.selectedBody && !bodyEditor.activeFocus)
                 bodyEditor.text = backend.selectedBody;
+            if (!previewArea.activeFocus)
+                win.syncPreviewFromBackend(false);
         }
         function onInsertMarkdownSnippet(snippet) {
             var prevPos = bodyEditor.cursorPosition;
@@ -317,6 +347,8 @@ ApplicationWindow {
                 bodyEditor.text = backend.selectedBody;
                 bodyEditor.cursorPosition = Math.min(bodyEditor.text.length, prevPos + snippet.length);
             }
+            if (!previewArea.activeFocus)
+                win.syncPreviewFromBackend(false);
         }
     }
 
@@ -1872,58 +1904,165 @@ ApplicationWindow {
                                 Layout.fillHeight: true
                                 visible: win.viewMode === "preview" || win.viewMode === "split"
 
-                                Flickable {
-                                    id: previewScroll
+                                ColumnLayout {
                                     anchors.fill: parent
-                                    clip: true
-                                    boundsBehavior: Flickable.StopAtBounds
-                                    maximumFlickVelocity: 2500 * Math.max(1.0, backend.scrollSpeed * 0.6)
-                                    flickDeceleration: 1500
-                                    contentWidth: width
-                                    contentHeight: Math.max(height, previewArea.contentHeight + previewArea.topPadding + previewArea.bottomPadding)
+                                    spacing: 0
 
-                                    FastWheelHandler {
-                                        targetFlickable: previewScroll
-                                    }
+                                    // Compact inline rich-text toolbar for editing directly inside the View pane
+                                    Rectangle {
+                                        Layout.fillWidth: true
+                                        Layout.preferredHeight: 30
+                                        visible: win.viewMode === "preview"
+                                        color: theme.pageSurface
+                                        border.width: 0
 
-                                    TextArea {
-                                        id: previewArea
-                                        width: previewScroll.width
-                                        height: Math.max(previewScroll.height, contentHeight + topPadding + bottomPadding)
-                                        readOnly: true
-                                        textFormat: TextEdit.RichText
-                                        text: {
-                                            var _body = backend.selectedPreviewHtml;
-                                            var _fg = theme.pageInk;
-                                            var _ac = theme.pageAccent;
-                                            var _pm = theme.pageMode;
-                                            return backend.previewHtmlForWidth(Math.max(200, Math.floor(previewScroll.width - 44)));
-                                        }
-                                        wrapMode: TextEdit.Wrap
-                                        color: theme.pageInk
-                                        font.family: theme.editorFontFamily
-                                        font.pixelSize: theme.isPaperMode ? 14 : 13
-                                        padding: 18
-                                        rightPadding: 24
-                                        background: null
-                                        onLinkActivated: function(link) { Qt.openUrlExternally(link) }
+                                        RowLayout {
+                                            anchors.fill: parent
+                                            anchors.leftMargin: 12
+                                            anchors.rightMargin: 12
+                                            spacing: 4
 
-                                        TapHandler {
-                                            acceptedButtons: Qt.RightButton
-                                            onTapped: function(eventPoint) {
-                                                var pt = previewArea.mapToItem(null, eventPoint.position.x, eventPoint.position.y);
-                                                win.openPreviewContextMenu(pt.x, pt.y);
+                                            Repeater {
+                                                model: [
+                                                    { id: "h1", label: "H1", tip: qsTr("Heading 1"), bold: true, italic: false, strike: false, under: false },
+                                                    { id: "h2", label: "H2", tip: qsTr("Heading 2"), bold: true, italic: false, strike: false, under: false },
+                                                    { id: "h3", label: "H3", tip: qsTr("Heading 3"), bold: true, italic: false, strike: false, under: false },
+                                                    { id: "p",  label: "P",  tip: qsTr("Paragraph"), bold: false, italic: false, strike: false, under: false },
+                                                    { id: "bold", label: "B", tip: qsTr("Bold"), bold: true, italic: false, strike: false, under: false },
+                                                    { id: "italic", label: "I", tip: qsTr("Italic"), bold: false, italic: true, strike: false, under: false },
+                                                    { id: "underline", label: "U", tip: qsTr("Underline"), bold: false, italic: false, strike: false, under: true },
+                                                    { id: "strike", label: "S", tip: qsTr("Strikethrough"), bold: false, italic: false, strike: true, under: false },
+                                                    { id: "code", label: "`", tip: qsTr("Inline Code"), bold: true, italic: false, strike: false, under: false }
+                                                ]
+                                                delegate: Rectangle {
+                                                    id: viewFmtBtn
+                                                    required property var modelData
+                                                    Layout.preferredWidth: 26
+                                                    Layout.preferredHeight: 22
+                                                    radius: theme.leatherEnabled ? 3 : 6
+                                                    color: viewFmtHover.hovered ? theme.accent : "transparent"
+                                                    border.width: 1
+                                                    border.color: viewFmtHover.hovered ? theme.accent : theme.pageBorder
+
+                                                    Text {
+                                                        anchors.centerIn: parent
+                                                        text: viewFmtBtn.modelData.label
+                                                        font.family: theme.uiFontFamily
+                                                        font.pixelSize: 10
+                                                        font.bold: viewFmtBtn.modelData.bold
+                                                        font.italic: viewFmtBtn.modelData.italic
+                                                        font.underline: viewFmtBtn.modelData.under
+                                                        font.strikeout: viewFmtBtn.modelData.strike
+                                                        color: viewFmtHover.hovered ? theme.accentForeground : theme.pageInk
+                                                    }
+
+                                                    HoverHandler { id: viewFmtHover }
+                                                    ToolTip.visible: viewFmtHover.hovered
+                                                    ToolTip.text: viewFmtBtn.modelData.tip
+                                                    TapHandler {
+                                                        onTapped: {
+                                                            backend.applyRichTextFormat(previewArea.textDocument,
+                                                                                        previewArea.selectionStart,
+                                                                                        previewArea.selectionEnd,
+                                                                                        viewFmtBtn.modelData.id);
+                                                            previewArea.forceActiveFocus();
+                                                        }
+                                                    }
+                                                }
+                                            }
+
+                                            Item { Layout.fillWidth: true }
+
+                                            Text {
+                                                text: qsTr("Editable view")
+                                                font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
+                                                color: theme.pageMuted
+                                                font.pixelSize: 9
                                             }
                                         }
-                                    }
-                                }
 
-                                JournalScrollBar {
-                                    targetFlickable: previewScroll
-                                    orientation: Qt.Vertical
-                                    anchors.top: parent.top
-                                    anchors.bottom: parent.bottom
-                                    anchors.right: parent.right
+                                        Rectangle {
+                                            anchors.left: parent.left
+                                            anchors.right: parent.right
+                                            anchors.bottom: parent.bottom
+                                            height: 1
+                                            color: theme.pageBorder
+                                        }
+                                    }
+
+                                    Item {
+                                        Layout.fillWidth: true
+                                        Layout.fillHeight: true
+
+                                        Flickable {
+                                            id: previewScroll
+                                            anchors.fill: parent
+                                            clip: true
+                                            boundsBehavior: Flickable.StopAtBounds
+                                            maximumFlickVelocity: 2500 * Math.max(1.0, backend.scrollSpeed * 0.6)
+                                            flickDeceleration: 1500
+                                            contentWidth: width
+                                            contentHeight: Math.max(height, previewArea.contentHeight + previewArea.topPadding + previewArea.bottomPadding)
+                                            onWidthChanged: {
+                                                var nextW = Math.max(200, Math.floor(width - 44));
+                                                if (Math.abs(nextW - win.lastPreviewWidth) > 12 && !previewArea.activeFocus)
+                                                    win.syncPreviewFromBackend(false);
+                                            }
+
+                                            FastWheelHandler {
+                                                targetFlickable: previewScroll
+                                            }
+
+                                            TextArea {
+                                                id: previewArea
+                                                width: previewScroll.width
+                                                height: Math.max(previewScroll.height, contentHeight + topPadding + bottomPadding)
+                                                readOnly: false
+                                                selectByMouse: true
+                                                textFormat: TextEdit.RichText
+                                                wrapMode: TextEdit.Wrap
+                                                color: theme.pageInk
+                                                selectionColor: theme.accent
+                                                selectedTextColor: theme.accentForeground
+                                                font.family: theme.editorFontFamily
+                                                font.pixelSize: theme.isPaperMode ? 14 : 13
+                                                padding: 18
+                                                rightPadding: 24
+                                                background: null
+                                                Component.onCompleted: win.syncPreviewFromBackend(true)
+                                                onLinkActivated: function(link) { Qt.openUrlExternally(link) }
+                                                onTextChanged: {
+                                                    if (!win.syncingPreview && previewArea.activeFocus)
+                                                        backend.updateBodyFromDocument(previewArea.textDocument);
+                                                }
+                                                onCursorRectangleChanged: {
+                                                    if (!activeFocus)
+                                                        return;
+                                                    var r = cursorRectangle;
+                                                    if (r.y < previewScroll.contentY)
+                                                        previewScroll.contentY = Math.max(0, r.y - 12);
+                                                    else if (r.y + r.height + 24 > previewScroll.contentY + previewScroll.height)
+                                                        previewScroll.contentY = Math.max(0, Math.min(previewScroll.contentHeight - previewScroll.height, r.y + r.height + 24 - previewScroll.height));
+                                                }
+
+                                                TapHandler {
+                                                    acceptedButtons: Qt.RightButton
+                                                    onTapped: function(eventPoint) {
+                                                        var pt = previewArea.mapToItem(null, eventPoint.position.x, eventPoint.position.y);
+                                                        win.openPreviewContextMenu(pt.x, pt.y);
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        JournalScrollBar {
+                                            targetFlickable: previewScroll
+                                            orientation: Qt.Vertical
+                                            anchors.top: parent.top
+                                            anchors.bottom: parent.bottom
+                                            anchors.right: parent.right
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -2288,7 +2427,7 @@ ApplicationWindow {
 
                 Label {
                     Layout.fillWidth: true
-                    text: qsTr("This permanently removes the Markdown entry file from your journal folder and cannot be undone.")
+                    text: qsTr("This permanently removes the Markdown entry file and any exclusive files in its Assets folder. This cannot be undone.")
                     color: theme.muted
                     font.pixelSize: 11
                     wrapMode: Text.Wrap

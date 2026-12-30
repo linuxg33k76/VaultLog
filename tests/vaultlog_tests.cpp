@@ -4,6 +4,7 @@
 #include <QFileInfo>
 #include <QImage>
 #include <QTemporaryDir>
+#include <QTextDocument>
 #include <QTimeZone>
 #include <QtTest>
 
@@ -881,6 +882,79 @@ private slots:
         QCOMPARE(backend.selectedBody(), QString("Keep this entry (edited)"));
         QVERIFY(backend.dirty());
         QCOMPARE(backend.entries().size(), 1);
+    }
+
+    void deletingEntryRemovesOnlyItsExclusiveAssets()
+    {
+        QTemporaryDir dataDir;
+        QTemporaryDir themeDir;
+        Theme theme(themeDir.path());
+        Backend backend(&theme, nullptr, "MyJournalTests", QUuid::createUuid().toString(QUuid::Id128));
+        backend.setAutoFetchWeather(false);
+        backend.setDataRoot(dataDir.path());
+
+        QImage img(320, 240, QImage::Format_RGB32);
+        img.fill(QColor("#4477aa"));
+
+        backend.newEntry();
+        backend.updateTitle("Entry A");
+        backend.updateBody("A text");
+        QVERIFY(backend.attachQImage(img, 6, "exclusive-a"));
+        QVERIFY(backend.attachQImage(img, backend.selectedBody().size(), "shared-ab"));
+        QVERIFY(backend.saveCurrentEntry());
+        const QString entryAId = backend.selectedId();
+        const QDir monthDir = QFileInfo(backend.selectedFilePath()).dir();
+        QCOMPARE(backend.selectedAssets().size(), 2);
+        const QString exclusiveRel = backend.selectedAssets().at(0).toMap().value("relativePath").toString();
+        const QString sharedRel = backend.selectedAssets().at(1).toMap().value("relativePath").toString();
+        const QString exclusiveAbs = monthDir.filePath(exclusiveRel);
+        const QString sharedAbs = monthDir.filePath(sharedRel);
+        QVERIFY(QFileInfo::exists(exclusiveAbs));
+        QVERIFY(QFileInfo::exists(sharedAbs));
+
+        backend.newEntry();
+        backend.updateTitle("Entry B");
+        backend.updateBody(QString("Uses ![shared](%1)").arg(sharedRel));
+        QVERIFY(backend.saveCurrentEntry());
+
+        // Deleting Entry A removes exclusive-a but keeps shared-ab because Entry B still uses it.
+        QVERIFY(backend.deleteEntryById(entryAId));
+        QVERIFY(!QFileInfo::exists(exclusiveAbs));
+        QVERIFY(QFileInfo::exists(sharedAbs));
+    }
+
+    void markdownPreviewDocumentRoundTripsToMarkdown()
+    {
+        QTemporaryDir entryDir;
+        QVERIFY(QDir(entryDir.path()).mkpath("Assets"));
+        QImage img(640, 320, QImage::Format_RGB32);
+        img.fill(QColor("#336699"));
+        QVERIFY(img.save(entryDir.filePath("Assets/sample.png"), "PNG"));
+
+        const QString sourceMd =
+            "# Title Heading\n\n"
+            "Paragraph with **bold**, *italic*, <u>underlined</u>, and `code`.\n\n"
+            "![sample](Assets/sample.png)\n\n"
+            "> Quoted thought\n\n"
+            "- Item one\n"
+            "- Item two\n\n"
+            "```\nint x = 42;\n```";
+
+        const QString html = MarkdownPreview::toHtml(sourceMd, entryDir.path(), 320);
+        QTextDocument doc;
+        doc.setHtml(html);
+
+        const QString roundTripped = MarkdownPreview::documentToMarkdown(&doc, entryDir.path());
+        QVERIFY(roundTripped.contains("# Title Heading"));
+        QVERIFY(roundTripped.contains("**bold**"));
+        QVERIFY(roundTripped.contains("*italic*"));
+        QVERIFY(roundTripped.contains("<u>underlined</u>"));
+        QVERIFY(roundTripped.contains("`code`"));
+        QVERIFY(roundTripped.contains("Assets/sample.png"));
+        QVERIFY(roundTripped.contains("> Quoted thought"));
+        QVERIFY(roundTripped.contains("- Item one"));
+        QVERIFY(roundTripped.contains("- Item two"));
+        QVERIFY(roundTripped.contains("int x = 42;"));
     }
 
     void spellCheckerAndPersonalDictionaryWorkWithHunspell()

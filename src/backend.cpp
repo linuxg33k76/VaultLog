@@ -19,6 +19,10 @@
 #include <QMimeData>
 #include <QQuickTextDocument>
 #include <QRegularExpression>
+#include <QTextBlockFormat>
+#include <QTextCharFormat>
+#include <QTextCursor>
+#include <QTextDocument>
 #include <QUrl>
 #include <QVariantMap>
 #include <algorithm>
@@ -609,6 +613,79 @@ void Backend::updateBody(const QString &body) {
     m_diagTimer.start();
 }
 
+bool Backend::updateBodyFromDocument(QQuickTextDocument *doc) {
+    if (!m_hasSelection || !doc || !doc->textDocument())
+        return false;
+    const QString entryDirPath = m_current.filePath.isEmpty()
+                                     ? QString()
+                                     : QFileInfo(m_current.filePath).dir().absolutePath();
+    const QString md = MarkdownPreview::documentToMarkdown(doc->textDocument(), entryDirPath);
+    if (md == m_current.body)
+        return false;
+    m_current.body = md;
+    markDirty(true);
+    scheduleAutosave();
+    m_diagTimer.start();
+    emit selectionChanged();
+    return true;
+}
+
+bool Backend::applyRichTextFormat(QQuickTextDocument *doc, int selectionStart, int selectionEnd,
+                                  const QString &formatAction) {
+    if (!m_hasSelection || !doc || !doc->textDocument())
+        return false;
+
+    QTextDocument *td = doc->textDocument();
+    QTextCursor cursor(td);
+    const int docLen = td->characterCount() > 0 ? td->characterCount() - 1 : 0;
+    const int s = std::clamp(std::min(selectionStart, selectionEnd), 0, docLen);
+    const int e = std::clamp(std::max(selectionStart, selectionEnd), 0, docLen);
+    cursor.setPosition(s);
+    cursor.setPosition(e, QTextCursor::KeepAnchor);
+
+    if (formatAction == "bold") {
+        QTextCharFormat fmt;
+        const bool isBold = cursor.charFormat().fontWeight() >= QFont::Bold;
+        fmt.setFontWeight(isBold ? QFont::Normal : QFont::Bold);
+        cursor.mergeCharFormat(fmt);
+    } else if (formatAction == "italic") {
+        QTextCharFormat fmt;
+        fmt.setFontItalic(!cursor.charFormat().fontItalic());
+        cursor.mergeCharFormat(fmt);
+    } else if (formatAction == "underline") {
+        QTextCharFormat fmt;
+        fmt.setFontUnderline(!cursor.charFormat().fontUnderline());
+        cursor.mergeCharFormat(fmt);
+    } else if (formatAction == "strike") {
+        QTextCharFormat fmt;
+        fmt.setFontStrikeOut(!cursor.charFormat().fontStrikeOut());
+        cursor.mergeCharFormat(fmt);
+    } else if (formatAction == "code") {
+        QTextCharFormat fmt;
+        const bool isMono = cursor.charFormat().fontFixedPitch();
+        fmt.setFontFixedPitch(!isMono);
+        fmt.setFontFamilies(isMono ? QStringList{} : QStringList{QStringLiteral("monospace")});
+        cursor.mergeCharFormat(fmt);
+    } else if (formatAction == "h1" || formatAction == "h2" || formatAction == "h3" || formatAction == "p") {
+        QTextBlockFormat bf;
+        const int targetLevel = (formatAction == "h1") ? 1 : (formatAction == "h2") ? 2 : (formatAction == "h3") ? 3 : 0;
+        const int curLevel = cursor.blockFormat().headingLevel();
+        const int newLevel = (curLevel == targetLevel) ? 0 : targetLevel;
+        bf.setHeadingLevel(newLevel);
+        cursor.mergeBlockFormat(bf);
+        QTextCharFormat cf;
+        cf.setFontWeight(newLevel > 0 ? QFont::Bold : QFont::Normal);
+        cf.setProperty(QTextFormat::FontSizeAdjustment, newLevel == 1 ? 3 : newLevel == 2 ? 2 : newLevel == 3 ? 1 : 0);
+        QTextCursor blockCursor = cursor;
+        blockCursor.select(QTextCursor::BlockUnderCursor);
+        blockCursor.mergeCharFormat(cf);
+    } else {
+        return false;
+    }
+
+    return updateBodyFromDocument(doc);
+}
+
 bool Backend::updateDateTimeStrings(const QString &dateStr, const QString &timeStr) {
     if (!m_hasSelection)
         return false;
@@ -716,6 +793,27 @@ bool Backend::saveCurrentEntry() {
     return true;
 }
 
+bool Backend::isAssetSharedByOtherEntry(const QString &targetEntryFilePath,
+                                        const QDir &entryDir,
+                                        const QString &targetAbsAssetPath) const {
+    const QString targetAbsFile = QDir::cleanPath(targetEntryFilePath);
+    for (const JournalEntry &other : m_allEntries) {
+        if (QDir::cleanPath(other.filePath) == targetAbsFile)
+            continue;
+        const QDir otherDir = QFileInfo(other.filePath).dir();
+        if (otherDir.absolutePath() != entryDir.absolutePath())
+            continue;
+        for (const QString &otherRel : other.assets) {
+            QString onorm = QDir::fromNativeSeparators(otherRel.trimmed());
+            if (onorm.startsWith("./"))
+                onorm = onorm.mid(2);
+            if (QDir::cleanPath(otherDir.filePath(onorm)) == targetAbsAssetPath)
+                return true;
+        }
+    }
+    return false;
+}
+
 bool Backend::deleteCurrentEntry() {
     if (!m_hasSelection)
         return false;
@@ -749,11 +847,49 @@ bool Backend::deleteEntryById(const QString &id) {
         return false;
     }
 
+    // Collect every unique Assets/... file referenced by this entry (frontmatter + body).
+    QStringList entryAssets = target.assets;
+    static const QRegularExpression assetRefRe(R"re((Assets/[^\s\)\]"'>]+))re");
+    auto refIt = assetRefRe.globalMatch(target.body);
+    while (refIt.hasNext()) {
+        const QString rel = refIt.next().captured(1);
+        if (!entryAssets.contains(rel))
+            entryAssets.append(rel);
+    }
+
+    const QDir entryDir = QFileInfo(target.filePath).dir();
+    const QString assetsDirAbs = QDir::cleanPath(entryDir.filePath(QStringLiteral("Assets")));
+
     QString err;
     suppressSelfWatch();
     if (!m_storage.deleteEntry(target, &err)) {
         setStatus(err);
         return false;
+    }
+
+    // Remove only Assets/ files belonging exclusively to this entry.
+    int removedAssets = 0;
+    int keptSharedAssets = 0;
+    QSet<QString> handledAbs;
+    for (const QString &rawRel : entryAssets) {
+        QString normRel = QDir::fromNativeSeparators(rawRel.trimmed());
+        if (normRel.startsWith("./"))
+            normRel = normRel.mid(2);
+        normRel = QDir::cleanPath(normRel);
+        if (!normRel.startsWith("Assets/") || normRel.contains(".."))
+            continue;
+        const QString absAsset = QDir::cleanPath(entryDir.filePath(normRel));
+        if (!absAsset.startsWith(assetsDirAbs + "/") || handledAbs.contains(absAsset))
+            continue;
+        handledAbs.insert(absAsset);
+        if (!QFileInfo::exists(absAsset))
+            continue;
+
+        if (isAssetSharedByOtherEntry(target.filePath, entryDir, absAsset)) {
+            ++keptSharedAssets;
+        } else if (QFile::remove(absAsset)) {
+            ++removedAssets;
+        }
     }
 
     if (deletingCurrent) {
@@ -775,7 +911,18 @@ bool Backend::deleteEntryById(const QString &id) {
             emit selectionChanged();
         }
     }
-    setStatus(tr("Deleted \"%1\".").arg(target.title.isEmpty() ? QFileInfo(target.filePath).fileName() : target.title));
+
+    const QString label = target.title.isEmpty() ? QFileInfo(target.filePath).fileName() : target.title;
+    if (removedAssets > 0 && keptSharedAssets > 0) {
+        setStatus(tr("Deleted \"%1\" and %2 asset(s) (%3 shared kept).")
+                      .arg(label).arg(removedAssets).arg(keptSharedAssets));
+    } else if (removedAssets > 0) {
+        setStatus(tr("Deleted \"%1\" and %2 asset(s).").arg(label).arg(removedAssets));
+    } else if (keptSharedAssets > 0) {
+        setStatus(tr("Deleted \"%1\" (%2 shared asset(s) kept).").arg(label).arg(keptSharedAssets));
+    } else {
+        setStatus(tr("Deleted \"%1\".").arg(label));
+    }
     return true;
 }
 
@@ -1182,25 +1329,7 @@ bool Backend::deleteAsset(const QString &relativeAssetPath) {
     const QString currentAbsFile = QDir::cleanPath(m_current.filePath);
 
     // Only delete the file from Assets/ if no other entry in the same folder references it.
-    bool sharedByOtherEntry = false;
-    for (const JournalEntry &other : m_allEntries) {
-        if (QDir::cleanPath(other.filePath) == currentAbsFile)
-            continue;
-        const QDir otherDir = QFileInfo(other.filePath).dir();
-        if (otherDir.absolutePath() != entryDir.absolutePath())
-            continue;
-        for (const QString &otherRel : other.assets) {
-            QString onorm = QDir::fromNativeSeparators(otherRel.trimmed());
-            if (onorm.startsWith("./"))
-                onorm = onorm.mid(2);
-            if (QDir::cleanPath(otherDir.filePath(onorm)) == targetAbs) {
-                sharedByOtherEntry = true;
-                break;
-            }
-        }
-        if (sharedByOtherEntry)
-            break;
-    }
+    const bool sharedByOtherEntry = isAssetSharedByOtherEntry(currentAbsFile, entryDir, targetAbs);
 
     QString err;
     suppressSelfWatch();

@@ -3,6 +3,8 @@
 #include <QColor>
 #include <QString>
 
+class QTextDocument;
+
 struct MarkdownPreviewTheme {
     QColor foreground = QColor("#eaeef5");
     QColor muted = QColor("#8c96a8");
@@ -18,4 +20,7 @@ public:
                           const QString &entryDirPath,
                           int maxImageWidth,
                           const MarkdownPreviewTheme &theme = {});
+
+    static QString documentToMarkdown(const QTextDocument *doc,
+                                      const QString &entryDirPath = {});
 };
