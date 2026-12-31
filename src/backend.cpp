@@ -150,6 +150,7 @@ Backend::Backend(Theme *theme, FilePicker *filePicker, const QString &settingsOr
                 fetchWeatherForEntry();
         }
         m_pendingLocationEntryId.clear();
+        clearWeatherError();
         setStatus(tr("Location detected: %1").arg(label));
     });
 
@@ -170,6 +171,7 @@ Backend::Backend(Theme *theme, FilePicker *filePicker, const QString &settingsOr
             scheduleAutosave();
         }
         m_pendingWeatherEntryId.clear();
+        clearWeatherError();
         setStatus(tr("Weather updated: %1").arg(formatted));
     });
 
@@ -190,6 +192,9 @@ Backend::Backend(Theme *theme, FilePicker *filePicker, const QString &settingsOr
             return;
         }
         m_pendingLocationEntryId.clear();
+        m_weatherError = msg;
+        m_weatherErrorAction = m_lastWeatherAction.isEmpty() ? QStringLiteral("location") : m_lastWeatherAction;
+        emit weatherErrorChanged();
         setStatus(msg);
     });
 
@@ -1552,6 +1557,8 @@ bool Backend::deleteAsset(const QString &relativeAssetPath) {
 }
 
 void Backend::detectLocationForEntry() {
+    m_lastWeatherAction = QStringLiteral("location");
+    clearWeatherError();
     m_pendingLocationEntryId = m_hasSelection ? m_current.id : QString();
     m_weather.detectLocation();
 }
@@ -1664,8 +1671,27 @@ void Backend::fetchWeatherForEntry() {
         setStatus(tr("Set or detect a location first to fetch weather."));
         return;
     }
+    m_lastWeatherAction = QStringLiteral("weather");
+    clearWeatherError();
     m_pendingWeatherEntryId = m_current.id;
     m_weather.fetchWeather(lat, lon, m_current.dateTime);
+}
+
+void Backend::retryLastWeatherAction() {
+    const QString action = m_weatherErrorAction.isEmpty() ? m_lastWeatherAction : m_weatherErrorAction;
+    clearWeatherError();
+    if (action == QLatin1String("weather"))
+        fetchWeatherForEntry();
+    else
+        detectLocationForEntry();
+}
+
+void Backend::clearWeatherError() {
+    if (m_weatherError.isEmpty() && m_weatherErrorAction.isEmpty())
+        return;
+    m_weatherError.clear();
+    m_weatherErrorAction.clear();
+    emit weatherErrorChanged();
 }
 
 void Backend::sendTestNotification() {

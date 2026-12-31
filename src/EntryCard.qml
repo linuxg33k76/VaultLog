@@ -210,6 +210,7 @@ Item {
                 visible: !!(root.entry.thumbnailUrl)
 
                 Image {
+                    id: thumbImg
                     anchors.fill: parent
                     anchors.margins: theme.leatherEnabled ? 2 : 0
                     source: root.entry.thumbnailUrl || ""
@@ -217,6 +218,16 @@ Item {
                     asynchronous: true
                     sourceSize.width: 100
                     sourceSize.height: 100
+                }
+                Text {
+                    anchors.centerIn: parent
+                    visible: thumbImg.status === Image.Loading || thumbImg.status === Image.Error
+                    text: thumbImg.status === Image.Error ? "⚠" : "⋯"
+                    color: thumbImg.status === Image.Error ? theme.danger : theme.pageMuted
+                    font.pixelSize: 13
+                    Accessible.name: thumbImg.status === Image.Error
+                                     ? qsTr("Thumbnail failed to load")
+                                     : qsTr("Loading thumbnail")
                 }
             }
         }

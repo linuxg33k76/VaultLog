@@ -100,6 +100,8 @@ class Backend : public QObject {
     Q_PROPERTY(QString rcloneRemote READ rcloneRemote WRITE setRcloneRemote NOTIFY settingsChanged)
     Q_PROPERTY(QVariantList favoriteLocations READ favoriteLocations NOTIFY settingsChanged)
     Q_PROPERTY(QString statusMessage READ statusMessage NOTIFY statusChanged)
+    Q_PROPERTY(QString weatherError READ weatherError NOTIFY weatherErrorChanged)
+    Q_PROPERTY(QString weatherErrorAction READ weatherErrorAction NOTIFY weatherErrorChanged)
     Q_PROPERTY(QString importExportMessage READ importExportMessage NOTIFY importExportMessageChanged)
     Q_PROPERTY(bool importExportBusy READ importExportBusy NOTIFY importExportBusyChanged)
     Q_PROPERTY(QString importExportStatusText READ importExportStatusText NOTIFY importExportBusyChanged)
@@ -223,6 +225,10 @@ public:
     QVariantList favoriteLocations() const { return m_favoriteLocations; }
 
     QString statusMessage() const { return m_statusMessage; }
+    QString weatherError() const { return m_weatherError; }
+    QString weatherErrorAction() const { return m_weatherErrorAction; }
+    Q_INVOKABLE void retryLastWeatherAction();
+    Q_INVOKABLE void clearWeatherError();
     QString importExportMessage() const { return m_importExportMessage; }
     bool importExportBusy() const { return m_importExportBusy; }
     QString importExportStatusText() const { return m_importExportStatusText; }
@@ -348,6 +354,7 @@ signals:
     void selectionChanged();
     void dirtyChanged();
     void statusChanged();
+    void weatherErrorChanged();
     void importExportMessageChanged();
     void importExportBusyChanged();
     void busyChanged();
@@ -431,6 +438,9 @@ private:
     double m_defaultLongitude = std::numeric_limits<double>::quiet_NaN();
 
     QString m_statusMessage;
+    QString m_weatherError;
+    QString m_weatherErrorAction;
+    QString m_lastWeatherAction;
     QFileSystemWatcher m_folderWatcher;
     QTimer m_watchDebounce;
     QElapsedTimer m_selfWriteTimer;

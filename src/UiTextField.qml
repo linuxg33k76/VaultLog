@@ -39,6 +39,6 @@ TextField {
                             ? theme.pageBorder
                             : (theme.leatherEnabled ? theme.leatherEdge : theme.border)))
         opacity: control.enabled ? 1.0 : 0.55
-        Behavior on border.color { ColorAnimation { duration: 100 } }
+        Behavior on border.color { ColorAnimation { duration: theme.motionFast } }
     }
 }

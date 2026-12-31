@@ -94,6 +94,7 @@ class Theme : public QObject {
     Q_PROPERTY(int spaceXl READ spaceXl CONSTANT)
     Q_PROPERTY(int motionFast READ motionFast CONSTANT)
     Q_PROPERTY(int motionPanel READ motionPanel CONSTANT)
+    Q_PROPERTY(bool reducedMotion READ reducedMotion CONSTANT)
 
     Q_PROPERTY(QString uiFontFamily READ uiFontFamily NOTIFY changed)
     Q_PROPERTY(QString editorFontFamily READ editorFontFamily NOTIFY changed)
@@ -174,8 +175,9 @@ public:
     int spaceMd() const { return 12; }
     int spaceLg() const { return 16; }
     int spaceXl() const { return 24; }
-    int motionFast() const { return 150; }
-    int motionPanel() const { return 250; }
+    int motionFast() const { return m_reducedMotion ? 0 : 150; }
+    int motionPanel() const { return m_reducedMotion ? 0 : 250; }
+    bool reducedMotion() const { return m_reducedMotion; }
 
     QString uiFontFamily() const { return QStringLiteral("JetBrainsMono Nerd Font"); }
     QString editorFontFamily() const;
@@ -204,6 +206,7 @@ private:
     QTimer m_debounce;
     QString m_hyprctl;
     int m_radius = 0;
+    bool m_reducedMotion = false;
     QProcess m_roundingProcess;
     QTimer m_roundingPoll, m_roundingTimeout;
 };

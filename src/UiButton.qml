@@ -62,6 +62,6 @@ Button {
             return theme.surfaceElevated;
         }
         opacity: control.enabled ? 1.0 : 0.5
-        Behavior on color { ColorAnimation { duration: 100 } }
+        Behavior on color { ColorAnimation { duration: theme.motionFast } }
     }
 }

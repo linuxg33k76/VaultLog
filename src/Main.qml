@@ -596,7 +596,10 @@ ApplicationWindow {
                             RowLayout {
                                 Layout.fillWidth: true
                                 Text {
-                                    text: (theme.leatherEnabled ? "★ " : "🔥 ") + qsTr("%n days", "", backend.currentStreak).toUpperCase()
+                                    text: {
+                                        var lang = translator.language;
+                                        return (theme.leatherEnabled ? "★ " : "🔥 ") + qsTr("%n days", "", backend.currentStreak).toUpperCase();
+                                    }
                                     font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
                                     font.letterSpacing: theme.leatherEnabled ? 0.6 : 0
                                     color: theme.foreground
@@ -625,13 +628,19 @@ ApplicationWindow {
                             RowLayout {
                                 Layout.fillWidth: true
                                 Text {
-                                    text: qsTr("Best: %1d").arg(backend.longestStreak)
+                                    text: {
+                                        var lang = translator.language;
+                                        return qsTr("Best: %1d").arg(backend.longestStreak.toLocaleString(Qt.locale(), 'f', 0));
+                                    }
                                     color: theme.muted
                                     font.pixelSize: 11
                                 }
                                 Item { Layout.fillWidth: true }
                                 Text {
-                                    text: qsTr("%1 total").arg(backend.totalEntries)
+                                    text: {
+                                        var lang = translator.language;
+                                        return qsTr("%1 total").arg(backend.totalEntries.toLocaleString(Qt.locale(), 'f', 0));
+                                    }
                                     color: theme.muted
                                     font.pixelSize: 11
                                 }
@@ -1586,7 +1595,7 @@ ApplicationWindow {
                                         model: [
                                             { id: "edit", label: theme.leatherEnabled ? qsTr("EDIT") : qsTr("Edit") },
                                             { id: "split", label: theme.leatherEnabled ? qsTr("SPLIT") : qsTr("Split") },
-                                            { id: "preview", label: theme.leatherEnabled ? qsTr("VIEW") : qsTr("Preview") }
+                                            { id: "preview", label: theme.leatherEnabled ? qsTr("PREVIEW") : qsTr("Preview") }
                                         ]
                                         delegate: Rectangle {
                                             id: modeBtn
@@ -1837,12 +1846,24 @@ ApplicationWindow {
                                         clip: true
 
                                         Image {
+                                            id: assetThumbImg
                                             anchors.fill: parent
                                             anchors.margins: 2
                                             visible: !assetTile.modelData.isPdf
                                             source: assetTile.modelData.fileUrl
                                             fillMode: Image.PreserveAspectCrop
                                             asynchronous: true
+                                        }
+                                        Text {
+                                            anchors.centerIn: parent
+                                            visible: !assetTile.modelData.isPdf
+                                                     && (assetThumbImg.status === Image.Loading || assetThumbImg.status === Image.Error)
+                                            text: assetThumbImg.status === Image.Error ? "⚠" : "⋯"
+                                            color: assetThumbImg.status === Image.Error ? theme.danger : theme.pageMuted
+                                            font.pixelSize: 13
+                                            Accessible.name: assetThumbImg.status === Image.Error
+                                                             ? qsTr("Image failed to load")
+                                                             : qsTr("Loading image")
                                         }
 
                                         RowLayout {
@@ -2024,6 +2045,48 @@ ApplicationWindow {
                                 text: qsTr("Discard...")
                                 font.pixelSize: 11
                                 onClicked: deleteConfirmDialog.openForCurrent()
+                            }
+                        }
+                    }
+
+                    // Inline weather / location error banner with Retry & Dismiss
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: wxErrRow.implicitHeight + 12
+                        visible: backend.weatherError !== ""
+                        color: theme.warningBg
+                        border.width: 1
+                        border.color: theme.danger
+
+                        RowLayout {
+                            id: wxErrRow
+                            anchors.fill: parent
+                            anchors.leftMargin: 12
+                            anchors.rightMargin: 12
+                            spacing: 8
+
+                            Text {
+                                Layout.fillWidth: true
+                                text: "⚠ " + backend.weatherError
+                                font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
+                                color: theme.pageInk
+                                font.pixelSize: 11
+                                wrapMode: Text.Wrap
+                            }
+
+                            UiButton {
+                                implicitHeight: 26
+                                text: qsTr("Retry")
+                                highlighted: true
+                                font.pixelSize: 11
+                                onClicked: backend.retryLastWeatherAction()
+                            }
+
+                            UiButton {
+                                implicitHeight: 26
+                                text: qsTr("Dismiss")
+                                font.pixelSize: 11
+                                onClicked: backend.clearWeatherError()
                             }
                         }
                     }
@@ -2282,7 +2345,7 @@ ApplicationWindow {
                                             Item { Layout.fillWidth: true }
 
                                             Text {
-                                                text: qsTr("Editable view")
+                                                text: qsTr("Editable preview")
                                                 font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
                                                 color: theme.pageMuted
                                                 font.pixelSize: 10
@@ -2454,9 +2517,13 @@ ApplicationWindow {
                             spacing: 10
 
                             Text {
-                                text: theme.leatherEnabled
-                                      ? qsTr("%n WDS", "", backend.selectedWordCount).toUpperCase()
-                                      : qsTr("%n words", "", backend.selectedWordCount)
+                                text: {
+                                    var countText = backend.selectedWordCount.toLocaleString(Qt.locale(), 'f', 0);
+                                    void translator.language;
+                                    return theme.leatherEnabled
+                                           ? qsTr("%1 WDS").arg(countText)
+                                           : qsTr("%1 words").arg(countText);
+                                }
                                 font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
                                 font.letterSpacing: theme.leatherEnabled ? 0.5 : 0
                                 color: theme.muted
@@ -2511,17 +2578,19 @@ ApplicationWindow {
                             }
 
                             RowLayout {
-                                visible: backend.importExportBusy
+                                visible: backend.importExportBusy || backend.isBusy
                                 spacing: 6
 
                                 BusyIndicator {
                                     Layout.preferredWidth: 16
                                     Layout.preferredHeight: 16
-                                    running: backend.importExportBusy
+                                    running: backend.importExportBusy || backend.isBusy
                                 }
 
                                 Text {
-                                    text: backend.importExportStatusText !== "" ? backend.importExportStatusText : qsTr("Working...")
+                                    text: backend.importExportBusy
+                                          ? (backend.importExportStatusText !== "" ? backend.importExportStatusText : qsTr("Working..."))
+                                          : qsTr("Syncing...")
                                     font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
                                     color: theme.accent
                                     font.pixelSize: 11
@@ -2531,7 +2600,7 @@ ApplicationWindow {
 
                             Text {
                                 Layout.fillWidth: true
-                                text: backend.importExportBusy ? "" : backend.statusMessage
+                                text: (backend.importExportBusy || backend.isBusy) ? "" : backend.statusMessage
                                 font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
                                 color: theme.muted
                                 font.pixelSize: 11

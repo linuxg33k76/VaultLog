@@ -252,6 +252,26 @@ private slots:
             qputenv("XDG_CONFIG_HOME", prevConfigHome.toUtf8());
     }
 
+    void themeHonorsReducedMotionEnv()
+    {
+        QTemporaryDir dir;
+        const QString prev = qEnvironmentVariable("PREFERS_REDUCED_MOTION");
+        qputenv("PREFERS_REDUCED_MOTION", "1");
+        Theme reduced(dir.path());
+        QVERIFY(reduced.reducedMotion());
+        QCOMPARE(reduced.motionFast(), 0);
+        QCOMPARE(reduced.motionPanel(), 0);
+
+        if (prev.isEmpty())
+            qunsetenv("PREFERS_REDUCED_MOTION");
+        else
+            qputenv("PREFERS_REDUCED_MOTION", prev.toUtf8());
+
+        Theme normal(dir.path());
+        QVERIFY(!normal.reducedMotion());
+        QVERIFY(normal.motionFast() > 0);
+    }
+
     void themeReadsOmarchyFullKeysAndFieldFolioModes()
     {
         QTemporaryDir dir;

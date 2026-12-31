@@ -27,7 +27,7 @@ Switch {
             height: 14
             radius: theme.leatherEnabled ? 2 : 7
             color: control.checked ? theme.accentForeground : (theme.leatherEnabled ? theme.brass : theme.muted)
-            Behavior on x { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+            Behavior on x { NumberAnimation { duration: theme.motionFast; easing.type: Easing.OutCubic } }
         }
     }
 
