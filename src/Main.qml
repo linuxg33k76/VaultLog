@@ -194,6 +194,7 @@ ApplicationWindow {
         contextTarget = "";
         compactContextMenu.items = [
             { action: "p_copy", text: qsTr("Copy Selected Text"), enabled: previewArea.selectedText.length > 0 },
+            { action: "p_paste", text: qsTr("Paste") },
             { action: "separator", text: "" },
             { action: "p_edit", text: qsTr("Switch to Edit Mode") },
             { action: "p_split", text: qsTr("Switch to Split Mode") },
@@ -201,6 +202,34 @@ ApplicationWindow {
             { action: "p_pdf", text: qsTr("Export to PDF...") }
         ];
         compactContextMenu.openAt(gx, gy, win.width, win.height);
+    }
+
+    function isPasteKeyEvent(event) {
+        return event.matches(StandardKey.Paste)
+               || ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_V)
+               || ((event.modifiers & Qt.MetaModifier) && event.key === Qt.Key_V)
+               || ((event.modifiers & Qt.ShiftModifier) && event.key === Qt.Key_Insert);
+    }
+
+    function pasteIntoActivePane() {
+        if (!backend.hasSelection)
+            return;
+        if (previewArea.activeFocus) {
+            var maxW = Math.max(200, Math.floor(previewScroll.width - 44));
+            if (!backend.pasteIntoRichDocument(previewArea.textDocument, previewArea.cursorPosition, maxW))
+                previewArea.paste();
+            return;
+        }
+        if (bodyEditor.activeFocus || win.viewMode === "edit" || win.viewMode === "split") {
+            if (!backend.pasteFromClipboard(bodyEditor.cursorPosition))
+                bodyEditor.paste();
+            return;
+        }
+        if (win.viewMode === "preview") {
+            var pw = Math.max(200, Math.floor(previewScroll.width - 44));
+            if (!backend.pasteIntoRichDocument(previewArea.textDocument, previewArea.cursorPosition, pw))
+                previewArea.paste();
+        }
     }
 
     function applyMarkdownWrap(prefix, suffix, placeholder) {
@@ -298,15 +327,6 @@ ApplicationWindow {
     Shortcut { sequence: "?"; enabled: !win.isTypingInTextInput; context: Qt.ApplicationShortcut; onActivated: helpOverlay.visible = !helpOverlay.visible }
     Shortcut { sequence: "Ctrl+Q"; context: Qt.ApplicationShortcut; onActivated: Qt.quit() }
     Shortcut { sequence: "Q"; enabled: !win.isTypingInTextInput; context: Qt.ApplicationShortcut; onActivated: Qt.quit() }
-    Shortcut {
-        sequences: [StandardKey.Paste]
-        enabled: bodyEditor.activeFocus && backend.hasSelection
-        context: Qt.ApplicationShortcut
-        onActivated: {
-            if (!backend.pasteFromClipboard(bodyEditor.cursorPosition))
-                bodyEditor.paste();
-        }
-    }
 
     onViewModeChanged: {
         if (viewMode === "preview" || viewMode === "split")
@@ -1855,6 +1875,19 @@ ApplicationWindow {
                                             backend.updateBody(text);
                                     }
 
+                                    Keys.priority: Keys.BeforeItem
+                                    Keys.onShortcutOverride: function(event) {
+                                        if (backend.hasSelection && win.isPasteKeyEvent(event))
+                                            event.accepted = true;
+                                    }
+
+                                    Keys.onPressed: function(event) {
+                                        if (backend.hasSelection && win.isPasteKeyEvent(event)) {
+                                            win.pasteIntoActivePane();
+                                            event.accepted = true;
+                                        }
+                                    }
+
                                         TapHandler {
                                             acceptedButtons: Qt.RightButton
                                             onTapped: function(eventPoint) {
@@ -2035,6 +2068,19 @@ ApplicationWindow {
                                                     if (!win.syncingPreview && previewArea.activeFocus)
                                                         backend.updateBodyFromDocument(previewArea.textDocument);
                                                 }
+
+                                                Keys.priority: Keys.BeforeItem
+                                                Keys.onShortcutOverride: function(event) {
+                                                    if (backend.hasSelection && win.isPasteKeyEvent(event))
+                                                        event.accepted = true;
+                                                }
+
+                                                Keys.onPressed: function(event) {
+                                                    if (backend.hasSelection && win.isPasteKeyEvent(event)) {
+                                                        win.pasteIntoActivePane();
+                                                        event.accepted = true;
+                                                    }
+                                                }
                                                 onCursorRectangleChanged: {
                                                     if (!activeFocus)
                                                         return;
@@ -2052,6 +2098,48 @@ ApplicationWindow {
                                                         win.openPreviewContextMenu(pt.x, pt.y);
                                                     }
                                                 }
+                                            }
+                                        }
+
+                                        // Dedicated drag-and-drop overlay on top of the Preview/View pane
+                                        DropArea {
+                                            id: previewDropArea
+                                            anchors.fill: parent
+                                            z: 10
+                                            onDropped: function(drop) {
+                                                if (!backend.hasSelection || !drop.hasUrls)
+                                                    return;
+                                                var pt = previewDropArea.mapToItem(previewArea, drop.x, drop.y);
+                                                var dropPos = previewArea.positionAt(pt.x, pt.y);
+                                                var maxW = Math.max(200, Math.floor(previewScroll.width - 44));
+                                                for (var i = 0; i < drop.urls.length; ++i) {
+                                                    backend.attachFileIntoRichDocument(
+                                                        previewArea.textDocument,
+                                                        drop.urls[i].toString(),
+                                                        dropPos >= 0 ? dropPos : previewArea.cursorPosition,
+                                                        maxW);
+                                                }
+                                                previewArea.forceActiveFocus();
+                                            }
+                                        }
+
+                                        Rectangle {
+                                            anchors.fill: parent
+                                            anchors.margins: 8
+                                            z: 11
+                                            visible: previewDropArea.containsDrag
+                                            radius: theme.leatherEnabled ? 5 : 8
+                                            color: Qt.rgba(0.18, 0.56, 0.78, 0.16)
+                                            border.width: 2
+                                            border.color: theme.pageAccent
+
+                                            Text {
+                                                anchors.centerIn: parent
+                                                text: qsTr("Drop image or PDF to insert")
+                                                font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
+                                                font.pixelSize: 13
+                                                font.bold: true
+                                                color: theme.pageInk
                                             }
                                         }
 
@@ -2303,8 +2391,7 @@ ApplicationWindow {
             onCutRequested: bodyEditor.cut()
             onCopyRequested: bodyEditor.copy()
             onPasteRequested: {
-                if (!backend.pasteFromClipboard(bodyEditor.cursorPosition))
-                    bodyEditor.paste();
+                win.pasteIntoActivePane();
             }
             onSelectAllRequested: bodyEditor.selectAll()
         }
@@ -2343,6 +2430,9 @@ ApplicationWindow {
                     deleteConfirmDialog.openForEntry(win.contextTarget, win.contextTargetTitle);
                 } else if (action === "p_copy") {
                     previewArea.copy();
+                } else if (action === "p_paste") {
+                    previewArea.forceActiveFocus();
+                    win.pasteIntoActivePane();
                 } else if (action === "p_edit") {
                     win.viewMode = "edit";
                 } else if (action === "p_split") {

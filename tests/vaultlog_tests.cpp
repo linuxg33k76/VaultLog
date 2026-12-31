@@ -4,7 +4,9 @@
 #include <QFileInfo>
 #include <QImage>
 #include <QTemporaryDir>
+#include <QTextCursor>
 #include <QTextDocument>
+#include <QTextImageFormat>
 #include <QTimeZone>
 #include <QtTest>
 
@@ -955,6 +957,39 @@ private slots:
         QVERIFY(roundTripped.contains("- Item one"));
         QVERIFY(roundTripped.contains("- Item two"));
         QVERIFY(roundTripped.contains("int x = 42;"));
+    }
+
+    void attachFileIntoRichDocumentInsertsImageAndPersistsMarkdown()
+    {
+        QTemporaryDir dataDir;
+        QTemporaryDir themeDir;
+        Theme theme(themeDir.path());
+        Backend backend(&theme, nullptr, "MyJournalTests", QUuid::createUuid().toString(QUuid::Id128));
+        backend.setAutoFetchWeather(false);
+        backend.setDataRoot(dataDir.path());
+        backend.newEntry();
+        backend.updateBody("Intro paragraph");
+        QVERIFY(backend.saveCurrentEntry());
+
+        QImage img(500, 300, QImage::Format_RGB32);
+        img.fill(QColor("#228866"));
+        const QString srcPath = dataDir.filePath("drop-test.png");
+        QVERIFY(img.save(srcPath, "PNG"));
+
+        QTextDocument textDoc;
+        textDoc.setPlainText("Intro paragraph");
+        QTextCursor cursor(&textDoc);
+        cursor.movePosition(QTextCursor::End);
+        cursor.insertBlock();
+        QTextImageFormat fmt;
+        fmt.setName(QUrl::fromLocalFile(QFileInfo(backend.selectedFilePath()).dir().filePath("Assets/drop-test.jpg")).toString());
+        fmt.setProperty(QTextFormat::ImageAltText, QStringLiteral("drop-test"));
+        cursor.insertImage(fmt);
+
+        const QString entryDirPath = QFileInfo(backend.selectedFilePath()).dir().absolutePath();
+        const QString md = MarkdownPreview::documentToMarkdown(&textDoc, entryDirPath);
+        QVERIFY(md.contains("Intro paragraph"));
+        QVERIFY(md.contains("![drop-test](Assets/drop-test.jpg)"));
     }
 
     void spellCheckerAndPersonalDictionaryWorkWithHunspell()

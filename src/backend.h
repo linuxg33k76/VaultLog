@@ -264,7 +264,11 @@ public:
     Q_INVOKABLE void attachImageDialog();
     Q_INVOKABLE void attachPdfDialog();
     Q_INVOKABLE bool attachFileFromPath(const QString &path, int cursorPosition = -1);
+    Q_INVOKABLE bool attachFileIntoRichDocument(QQuickTextDocument *doc, const QString &path,
+                                                int cursorPosition = -1, int maxImageWidth = 0);
     Q_INVOKABLE bool pasteFromClipboard(int cursorPosition = -1);
+    Q_INVOKABLE bool pasteIntoRichDocument(QQuickTextDocument *doc, int cursorPosition = -1,
+                                           int maxImageWidth = 0);
     Q_INVOKABLE bool attachQImage(const QImage &image, int cursorPosition = -1,
                                   const QString &nameHint = QStringLiteral("pasted-image"));
     Q_INVOKABLE void openAsset(const QString &relativeAssetPath);

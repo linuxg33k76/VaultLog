@@ -23,6 +23,7 @@
 #include <QTextCharFormat>
 #include <QTextCursor>
 #include <QTextDocument>
+#include <QTextImageFormat>
 #include <QUrl>
 #include <QVariantMap>
 #include <algorithm>
@@ -1115,6 +1116,50 @@ bool Backend::attachQImage(const QImage &image, int cursorPosition, const QStrin
     return true;
 }
 
+namespace {
+
+QImage readClipboardImage(const QClipboard *cb) {
+    if (!cb)
+        return {};
+    const QMimeData *mime = cb->mimeData();
+    if (mime) {
+        if (mime->hasImage()) {
+            QImage img = qvariant_cast<QImage>(mime->imageData());
+            if (!img.isNull())
+                return img;
+        }
+        // Wayland compositors frequently expose raw image/* MIME formats without hasImage().
+        const QStringList preferredFormats{
+            QStringLiteral("image/png"),
+            QStringLiteral("image/jpeg"),
+            QStringLiteral("image/webp"),
+            QStringLiteral("image/gif"),
+            QStringLiteral("image/bmp"),
+        };
+        for (const QString &fmt : preferredFormats) {
+            if (mime->hasFormat(fmt)) {
+                const QByteArray bytes = mime->data(fmt);
+                QImage img = QImage::fromData(bytes);
+                if (!img.isNull())
+                    return img;
+            }
+        }
+        for (const QString &fmt : mime->formats()) {
+            if (fmt.startsWith(QLatin1String("image/"))) {
+                QImage img = QImage::fromData(mime->data(fmt));
+                if (!img.isNull())
+                    return img;
+            }
+        }
+    }
+    const QImage direct = cb->image();
+    if (!direct.isNull())
+        return direct;
+    return {};
+}
+
+} // namespace
+
 bool Backend::pasteFromClipboard(int cursorPosition) {
     if (!m_hasSelection)
         return false;
@@ -1123,17 +1168,13 @@ bool Backend::pasteFromClipboard(int cursorPosition) {
     if (!cb)
         return false;
 
+    const QImage clipImg = readClipboardImage(cb);
+    if (!clipImg.isNull())
+        return attachQImage(clipImg, cursorPosition, QStringLiteral("pasted-image"));
+
     const QMimeData *mime = cb->mimeData();
     if (!mime)
         return false;
-
-    if (mime->hasImage()) {
-        QImage img = qvariant_cast<QImage>(mime->imageData());
-        if (img.isNull())
-            img = cb->image();
-        if (!img.isNull())
-            return attachQImage(img, cursorPosition, QStringLiteral("pasted-image"));
-    }
 
     if (mime->hasUrls()) {
         bool attachedAny = false;
@@ -1144,6 +1185,159 @@ bool Backend::pasteFromClipboard(int cursorPosition) {
             const QString ext = QFileInfo(local).suffix().toLower();
             if (ext == "png" || ext == "jpg" || ext == "jpeg" || ext == "webp" || ext == "gif" || ext == "pdf") {
                 if (attachFileFromPath(local, cursorPosition))
+                    attachedAny = true;
+            }
+        }
+        if (attachedAny)
+            return true;
+    }
+
+    return false;
+}
+
+namespace {
+
+void insertImageAtCursor(QTextDocument *td, int cursorPosition, const QString &absPath,
+                         const QString &alt, int maxImageWidth) {
+    if (!td)
+        return;
+    const int maxPos = td->characterCount() > 0 ? td->characterCount() - 1 : 0;
+    const int pos = (cursorPosition >= 0 && cursorPosition <= maxPos) ? cursorPosition : maxPos;
+    QTextCursor cursor(td);
+    cursor.setPosition(pos);
+
+    QImageReader reader(absPath);
+    reader.setAutoTransform(true);
+    QSize sz = reader.size();
+    QTextImageFormat imgFmt;
+    imgFmt.setName(QUrl::fromLocalFile(absPath).toString());
+    imgFmt.setProperty(QTextFormat::ImageAltText, alt);
+    imgFmt.setProperty(QTextFormat::ImageTitle, alt);
+    if (sz.isValid() && sz.width() > 0 && sz.height() > 0) {
+        int w = sz.width();
+        int h = sz.height();
+        if (maxImageWidth > 0 && w > maxImageWidth) {
+            h = qMax(1, (h * maxImageWidth) / w);
+            w = maxImageWidth;
+        }
+        imgFmt.setWidth(w);
+        imgFmt.setHeight(h);
+    } else if (maxImageWidth > 0) {
+        imgFmt.setWidth(maxImageWidth);
+    }
+
+    if (pos > 0 && td->characterAt(pos - 1) != QChar::ParagraphSeparator)
+        cursor.insertBlock();
+    cursor.insertImage(imgFmt);
+    cursor.insertBlock();
+}
+
+void insertPdfLinkAtCursor(QTextDocument *td, int cursorPosition, const QString &absPath,
+                           const QString &label) {
+    if (!td)
+        return;
+    const int maxPos = td->characterCount() > 0 ? td->characterCount() - 1 : 0;
+    const int pos = (cursorPosition >= 0 && cursorPosition <= maxPos) ? cursorPosition : maxPos;
+    QTextCursor cursor(td);
+    cursor.setPosition(pos);
+    QTextCharFormat linkFmt;
+    linkFmt.setAnchor(true);
+    linkFmt.setAnchorHref(QUrl::fromLocalFile(absPath).toString());
+    linkFmt.setFontUnderline(true);
+    cursor.insertText(label, linkFmt);
+    cursor.insertBlock();
+}
+
+} // namespace
+
+bool Backend::attachFileIntoRichDocument(QQuickTextDocument *doc, const QString &path,
+                                         int cursorPosition, int maxImageWidth) {
+    if (!m_hasSelection || !doc || !doc->textDocument())
+        return false;
+
+    QString localPath = path;
+    if (localPath.startsWith("file://"))
+        localPath = QUrl(localPath).toLocalFile();
+
+    const QFileInfo fi(localPath);
+    if (!fi.exists()) {
+        setStatus(tr("File not found: %1").arg(localPath));
+        return false;
+    }
+
+    QString err;
+    const QString ext = fi.suffix().toLower();
+    if (ext == "pdf") {
+        const QString rel = m_storage.attachPdf(m_current, localPath, &err);
+        if (rel.isEmpty()) {
+            setStatus(err);
+            return false;
+        }
+        const QString absDest = QFileInfo(m_current.filePath).dir().filePath(rel);
+        insertPdfLinkAtCursor(doc->textDocument(), cursorPosition, absDest, fi.fileName());
+        updateBodyFromDocument(doc);
+        saveCurrentEntry();
+        setStatus(tr("Attached PDF to Assets."));
+        return true;
+    }
+
+    const qint64 beforeBytes = fi.size();
+    const QString rel = m_storage.attachCompressedImage(m_current, localPath, m_maxImageDimension, m_jpegQuality, &err);
+    if (rel.isEmpty()) {
+        setStatus(err);
+        return false;
+    }
+
+    const QString absDest = QFileInfo(m_current.filePath).dir().filePath(rel);
+    const qint64 afterBytes = QFileInfo(absDest).size();
+    insertImageAtCursor(doc->textDocument(), cursorPosition, absDest, fi.completeBaseName(), maxImageWidth);
+    updateBodyFromDocument(doc);
+    saveCurrentEntry();
+    setStatus(tr("Compressed image (%1 KB -> %2 KB) into Assets.")
+                  .arg(std::max<qint64>(1, beforeBytes / 1024))
+                  .arg(std::max<qint64>(1, afterBytes / 1024)));
+    return true;
+}
+
+bool Backend::pasteIntoRichDocument(QQuickTextDocument *doc, int cursorPosition, int maxImageWidth) {
+    if (!m_hasSelection || !doc || !doc->textDocument())
+        return false;
+
+    const QClipboard *cb = QGuiApplication::clipboard();
+    if (!cb)
+        return false;
+
+    const QImage img = readClipboardImage(cb);
+    if (!img.isNull()) {
+        QString err;
+        const QString rel = m_storage.attachCompressedQImage(
+            m_current, img, QStringLiteral("pasted-image"), m_maxImageDimension, m_jpegQuality, &err);
+        if (rel.isEmpty()) {
+            setStatus(err);
+            return false;
+        }
+        const QString absDest = QFileInfo(m_current.filePath).dir().filePath(rel);
+        const qint64 afterBytes = QFileInfo(absDest).size();
+        insertImageAtCursor(doc->textDocument(), cursorPosition, absDest, QStringLiteral("pasted-image"), maxImageWidth);
+        updateBodyFromDocument(doc);
+        saveCurrentEntry();
+        setStatus(tr("Pasted image (%1 KB) into Assets.").arg(std::max<qint64>(1, afterBytes / 1024)));
+        return true;
+    }
+
+    const QMimeData *mime = cb->mimeData();
+    if (!mime)
+        return false;
+
+    if (mime->hasUrls()) {
+        bool attachedAny = false;
+        for (const QUrl &url : mime->urls()) {
+            if (!url.isLocalFile())
+                continue;
+            const QString local = url.toLocalFile();
+            const QString ext = QFileInfo(local).suffix().toLower();
+            if (ext == "png" || ext == "jpg" || ext == "jpeg" || ext == "webp" || ext == "gif" || ext == "pdf") {
+                if (attachFileIntoRichDocument(doc, local, cursorPosition, maxImageWidth))
                     attachedAny = true;
             }
         }
