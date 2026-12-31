@@ -88,6 +88,9 @@ class Backend : public QObject {
     Q_PROPERTY(int maxImageDimension READ maxImageDimension WRITE setMaxImageDimension NOTIFY settingsChanged)
     Q_PROPERTY(int jpegQuality READ jpegQuality WRITE setJpegQuality NOTIFY settingsChanged)
     Q_PROPERTY(double scrollSpeed READ scrollSpeed WRITE setScrollSpeed NOTIFY settingsChanged)
+    Q_PROPERTY(QString viewMode READ viewMode WRITE setViewMode NOTIFY settingsChanged)
+    Q_PROPERTY(int windowWidth READ windowWidth NOTIFY windowSizeChanged)
+    Q_PROPERTY(int windowHeight READ windowHeight NOTIFY windowSizeChanged)
     Q_PROPERTY(QString temperatureUnit READ temperatureUnit WRITE setTemperatureUnit NOTIFY settingsChanged)
     Q_PROPERTY(bool autoFetchWeather READ autoFetchWeather WRITE setAutoFetchWeather NOTIFY settingsChanged)
     Q_PROPERTY(bool autoDetectLocation READ autoDetectLocation WRITE setAutoDetectLocation NOTIFY settingsChanged)
@@ -198,6 +201,11 @@ public:
     void setJpegQuality(int quality);
     double scrollSpeed() const { return m_scrollSpeed; }
     void setScrollSpeed(double speed);
+    QString viewMode() const { return m_viewMode; }
+    void setViewMode(const QString &mode);
+    int windowWidth() const { return m_windowWidth; }
+    int windowHeight() const { return m_windowHeight; }
+    Q_INVOKABLE void saveWindowSize(int width, int height);
     QString temperatureUnit() const { return m_temperatureUnit; }
     void setTemperatureUnit(const QString &unit);
     bool autoFetchWeather() const { return m_autoFetchWeather; }
@@ -332,6 +340,7 @@ public:
 
 signals:
     void settingsChanged();
+    void windowSizeChanged();
     void dataRootSetupChanged();
     void setupDataRootPicked(const QString &path);
     void libraryChanged();
@@ -407,6 +416,9 @@ private:
     int m_maxImageDimension = 1920;
     int m_jpegQuality = 82;
     double m_scrollSpeed = 2.5;
+    QString m_viewMode = QStringLiteral("split");
+    int m_windowWidth = 1220;
+    int m_windowHeight = 780;
     QString m_temperatureUnit = QStringLiteral("C");
     bool m_autoFetchWeather = true;
     bool m_autoDetectLocation = true;

@@ -221,6 +221,37 @@ private slots:
         }
     }
 
+    void persistsViewModeAndWindowSize()
+    {
+        QTemporaryDir dir;
+        Theme theme(dir.path());
+        const QString prevConfigHome = qEnvironmentVariable("XDG_CONFIG_HOME");
+        qputenv("XDG_CONFIG_HOME", dir.path().toUtf8());
+        QSettings::setPath(QSettings::NativeFormat, QSettings::UserScope, dir.path());
+
+        {
+            Backend b(&theme);
+            b.setViewMode("preview");
+            QCOMPARE(b.viewMode(), QString("preview"));
+            b.setViewMode("invalid");
+            QCOMPARE(b.viewMode(), QString("split"));
+            b.setViewMode("edit");
+            QCOMPARE(b.viewMode(), QString("edit"));
+
+            b.saveWindowSize(100, 100);
+            QCOMPARE(b.windowWidth(), 360);
+            QCOMPARE(b.windowHeight(), 320);
+            b.saveWindowSize(960, 640);
+            QCOMPARE(b.windowWidth(), 960);
+            QCOMPARE(b.windowHeight(), 640);
+        }
+
+        if (prevConfigHome.isEmpty())
+            qunsetenv("XDG_CONFIG_HOME");
+        else
+            qputenv("XDG_CONFIG_HOME", prevConfigHome.toUtf8());
+    }
+
     void themeReadsOmarchyFullKeysAndFieldFolioModes()
     {
         QTemporaryDir dir;

@@ -14,6 +14,26 @@ ApplicationWindow {
     title: "VaultLog"
     color: (theme.leatherEnabled || theme.isHolotape) ? Qt.darker(theme.leatherDark, 1.35) : theme.background
 
+    property bool windowSizeInitialized: false
+    Component.onCompleted: {
+        win.width = backend.windowWidth;
+        win.height = backend.windowHeight;
+        Qt.callLater(function() { win.windowSizeInitialized = true; });
+    }
+
+    onWidthChanged: if (windowSizeInitialized) winSizeSaveTimer.restart()
+    onHeightChanged: if (windowSizeInitialized) winSizeSaveTimer.restart()
+
+    Timer {
+        id: winSizeSaveTimer
+        interval: 400
+        repeat: false
+        onTriggered: {
+            if (win.windowSizeInitialized && win.visibility === Window.Windowed)
+                backend.saveWindowSize(Math.round(win.width), Math.round(win.height));
+        }
+    }
+
     Material.theme: theme.isDark ? Material.Dark : Material.Light
     Material.accent: theme.accent
     Material.roundedScale: Math.max(theme.radius, 8)
@@ -119,7 +139,11 @@ ApplicationWindow {
     }
 
     property string workspaceMode: "editor" // "editor", "map"
-    property string viewMode: "split" // "edit", "split", "preview"
+    property string viewMode: backend.viewMode // "edit", "split", "preview"
+    readonly property bool isNarrow: win.width < 880
+    readonly property bool isMedium: win.width >= 880 && win.width < 1080
+    property bool compactShowSidebar: false
+    readonly property int maxProseWidth: 760
     property string loadedEntryId: ""
     property bool syncingPreview: false
     property real lastPreviewWidth: 0
@@ -130,7 +154,10 @@ ApplicationWindow {
             return;
         if (previewArea.activeFocus && !force)
             return;
-        var w = Math.max(200, Math.floor(previewScroll.width - 44));
+        var availW = win.viewMode === "preview"
+                   ? Math.min(previewScroll.width, win.maxProseWidth)
+                   : previewScroll.width;
+        var w = Math.max(200, Math.floor(availW - 44));
         win.syncingPreview = true;
         previewArea.text = backend.previewHtmlForWidth(w);
         win.lastPreviewWidth = w;
@@ -329,6 +356,7 @@ ApplicationWindow {
     Shortcut { sequence: "Q"; enabled: !win.isTypingInTextInput; context: Qt.ApplicationShortcut; onActivated: Qt.quit() }
 
     onViewModeChanged: {
+        backend.viewMode = viewMode;
         if (viewMode === "preview" || viewMode === "split")
             Qt.callLater(function() { win.syncPreviewFromBackend(true); });
     }
@@ -382,8 +410,8 @@ ApplicationWindow {
             anchors.fill: parent
             clip: true
             boundsBehavior: Flickable.StopAtBounds
-            contentWidth: Math.max(width, 1080)
-            contentHeight: Math.max(height, 520)
+            contentWidth: width
+            contentHeight: Math.max(height, 480)
 
             Item {
                 id: workspaceRoot
@@ -428,8 +456,9 @@ ApplicationWindow {
             // PANE 1: LEFT SIDEBAR (Leather Pocket / Holotape Deck)
             // =========================================================
             Item {
-                Layout.preferredWidth: 232
+                Layout.preferredWidth: win.isNarrow ? 210 : (win.isMedium ? 196 : 232)
                 Layout.fillHeight: true
+                visible: !win.isNarrow || win.compactShowSidebar
 
                 LeatherSurface {
                     anchors.fill: parent
@@ -997,6 +1026,7 @@ ApplicationWindow {
             Rectangle {
                 Layout.preferredWidth: theme.leatherEnabled ? 8 : 1
                 Layout.fillHeight: true
+                visible: !win.isNarrow || win.compactShowSidebar
                 color: theme.leatherEnabled ? "transparent" : theme.border
             }
 
@@ -1004,8 +1034,9 @@ ApplicationWindow {
             // PANE 2: MIDDLE TIMELINE LIST (Index Page)
             // =========================================================
             Rectangle {
-                Layout.preferredWidth: 315
+                Layout.preferredWidth: win.isNarrow ? 232 : (win.isMedium ? 248 : 315)
                 Layout.fillHeight: true
+                visible: !win.isNarrow || !win.compactShowSidebar
                 color: theme.pageBg
                 radius: theme.leatherEnabled ? 6 : 0
                 clip: true
@@ -1319,6 +1350,33 @@ ApplicationWindow {
                             anchors.leftMargin: 10
                             anchors.rightMargin: 10
                             spacing: 6
+
+                            // Compact-width toggle between sidebar (journals/views) and entry list
+                            Rectangle {
+                                id: compactSidebarBtn
+                                Layout.preferredWidth: 28
+                                Layout.preferredHeight: 28
+                                visible: win.isNarrow
+                                radius: theme.leatherEnabled ? 3 : Math.max(theme.radius, 7)
+                                color: (compactSidebarHover.hovered || win.compactShowSidebar) ? theme.accent : theme.surfaceElevated
+                                border.width: compactSidebarBtn.activeFocus ? 2 : (theme.leatherEnabled ? 1 : 0)
+                                border.color: compactSidebarBtn.activeFocus ? theme.accent : theme.leatherEdge
+                                activeFocusOnTab: true
+                                Accessible.role: Accessible.Button
+                                Accessible.name: win.compactShowSidebar ? qsTr("Show entry list") : qsTr("Show sidebar")
+                                Keys.onReturnPressed: win.compactShowSidebar = !win.compactShowSidebar
+                                Keys.onSpacePressed: win.compactShowSidebar = !win.compactShowSidebar
+                                HoverHandler { id: compactSidebarHover }
+                                ToolTip.visible: compactSidebarHover.hovered
+                                ToolTip.text: win.compactShowSidebar ? qsTr("Show Entries") : qsTr("Show Sidebar")
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "☰"
+                                    color: (compactSidebarHover.hovered || win.compactShowSidebar) ? theme.accentForeground : theme.foreground
+                                    font.pixelSize: 13
+                                }
+                                TapHandler { onTapped: win.compactShowSidebar = !win.compactShowSidebar }
+                            }
 
                             // Left group: metadata chips (shrink cleanly without clipping right-hand actions)
                             RowLayout {
@@ -2044,7 +2102,12 @@ ApplicationWindow {
 
                                     TextArea {
                                     id: bodyEditor
-                                    width: editorScroll.width
+                                    width: win.viewMode === "edit"
+                                           ? Math.min(editorScroll.width, win.maxProseWidth)
+                                           : editorScroll.width
+                                    x: win.viewMode === "edit"
+                                       ? Math.max(0, Math.floor((editorScroll.width - width) / 2))
+                                       : 0
                                     height: Math.max(editorScroll.height, contentHeight + topPadding + bottomPadding)
                                     wrapMode: TextEdit.Wrap
                                     color: theme.pageInk
@@ -2249,7 +2312,10 @@ ApplicationWindow {
                                             contentWidth: width
                                             contentHeight: Math.max(height, previewArea.contentHeight + previewArea.topPadding + previewArea.bottomPadding)
                                             onWidthChanged: {
-                                                var nextW = Math.max(200, Math.floor(width - 44));
+                                                var availW = win.viewMode === "preview"
+                                                           ? Math.min(width, win.maxProseWidth)
+                                                           : width;
+                                                var nextW = Math.max(200, Math.floor(availW - 44));
                                                 if (Math.abs(nextW - win.lastPreviewWidth) > 12 && !previewArea.activeFocus)
                                                     win.syncPreviewFromBackend(false);
                                             }
@@ -2260,7 +2326,12 @@ ApplicationWindow {
 
                                             TextArea {
                                                 id: previewArea
-                                                width: previewScroll.width
+                                                width: win.viewMode === "preview"
+                                                       ? Math.min(previewScroll.width, win.maxProseWidth)
+                                                       : previewScroll.width
+                                                x: win.viewMode === "preview"
+                                                   ? Math.max(0, Math.floor((previewScroll.width - width) / 2))
+                                                   : 0
                                                 height: Math.max(previewScroll.height, contentHeight + topPadding + bottomPadding)
                                                 readOnly: false
                                                 selectByMouse: true

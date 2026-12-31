@@ -54,6 +54,11 @@ Backend::Backend(Theme *theme, FilePicker *filePicker, const QString &settingsOr
     m_maxImageDimension = m_settings.value("media/maxImageDimension", 1920).toInt();
     m_jpegQuality = m_settings.value("media/jpegQuality", 82).toInt();
     m_scrollSpeed = std::clamp(m_settings.value("ui/scrollSpeed", 2.5).toDouble(), 0.5, 5.0);
+    const QString savedViewMode = m_settings.value("ui/viewMode", QStringLiteral("split")).toString().trimmed().toLower();
+    m_viewMode = (savedViewMode == QLatin1String("edit") || savedViewMode == QLatin1String("preview"))
+                     ? savedViewMode : QStringLiteral("split");
+    m_windowWidth = std::clamp(m_settings.value("ui/windowWidth", 1220).toInt(), 360, 4096);
+    m_windowHeight = std::clamp(m_settings.value("ui/windowHeight", 780).toInt(), 320, 4096);
     m_temperatureUnit = m_settings.value("weather/unit", "C").toString().toUpper() == "F"
                             ? QStringLiteral("F") : QStringLiteral("C");
     m_autoFetchWeather = m_settings.value("weather/autoFetch", true).toBool();
@@ -2138,6 +2143,28 @@ void Backend::setScrollSpeed(double speed) {
     m_scrollSpeed = clamped;
     m_settings.setValue("ui/scrollSpeed", m_scrollSpeed);
     emit settingsChanged();
+}
+
+void Backend::setViewMode(const QString &mode) {
+    const QString lower = mode.trimmed().toLower();
+    const QString normalized = (lower == QLatin1String("edit") || lower == QLatin1String("preview"))
+                                   ? lower : QStringLiteral("split");
+    if (normalized == m_viewMode)
+        return;
+    m_viewMode = normalized;
+    m_settings.setValue("ui/viewMode", m_viewMode);
+    emit settingsChanged();
+}
+
+void Backend::saveWindowSize(int width, int height) {
+    const int clampedW = std::clamp(width, 360, 4096);
+    const int clampedH = std::clamp(height, 320, 4096);
+    if (clampedW == m_windowWidth && clampedH == m_windowHeight)
+        return;
+    m_windowWidth = clampedW;
+    m_windowHeight = clampedH;
+    m_settings.setValue("ui/windowWidth", m_windowWidth);
+    m_settings.setValue("ui/windowHeight", m_windowHeight);
 }
 
 void Backend::setTemperatureUnit(const QString &unit) {
