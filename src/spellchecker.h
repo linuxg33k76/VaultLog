@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QHash>
 #include <QNetworkAccessManager>
 #include <QObject>
 #include <QSet>
@@ -63,6 +64,7 @@ private:
     QString m_personalDictPath;
     QStringList m_personalWordsList;
     QSet<QString> m_personalLookup;
+    mutable QHash<QString, bool> m_wordCache;
     QSet<QString> m_sessionIgnore;
 
     QNetworkAccessManager m_nam;

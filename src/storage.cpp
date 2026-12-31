@@ -554,6 +554,15 @@ bool Storage::saveEntry(JournalEntry &entry, QString *error) const {
     entry.moonIllumination = moon.illumination;
     mergeTags(entry.tags, extractBodyHashtags(entry.body));
 
+    // Also keep inline Assets/... links discovered in the Markdown body synced into entry.assets.
+    static const QRegularExpression saveAssetRefRe(R"re((Assets/[^\s\)\]"'>]+))re");
+    auto assetIt = saveAssetRefRe.globalMatch(entry.body);
+    while (assetIt.hasNext()) {
+        const QString rel = assetIt.next().captured(1);
+        if (!entry.assets.contains(rel))
+            entry.assets.append(rel);
+    }
+
     const QString oldPath = entry.filePath;
     const QFileInfo oldInfo(oldPath);
     const QDate targetDate = entry.dateTime.date();

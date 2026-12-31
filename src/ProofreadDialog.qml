@@ -19,6 +19,8 @@ Dialog {
 
     signal jumpToRange(int start, int length)
 
+    onOpened: backend.prepareProofreadSuggestions()
+
     background: Rectangle {
         color: theme.surface
         border.color: theme.border

@@ -336,7 +336,17 @@ ApplicationWindow {
 
     // Keyboard-first shortcuts
     Shortcut { sequence: "Ctrl+N"; context: Qt.ApplicationShortcut; onActivated: { win.workspaceMode = "editor"; backend.newEntry(); bodyEditor.forceActiveFocus() } }
-    Shortcut { sequence: "Ctrl+S"; context: Qt.ApplicationShortcut; onActivated: backend.saveCurrentEntry() }
+    Shortcut {
+        sequence: "Ctrl+S"
+        context: Qt.ApplicationShortcut
+        onActivated: {
+            if (previewEditSyncTimer.running) {
+                previewEditSyncTimer.stop();
+                backend.updateBodyFromDocument(previewArea.textDocument);
+            }
+            backend.saveCurrentEntry();
+        }
+    }
     Shortcut { sequence: "Ctrl+F"; context: Qt.ApplicationShortcut; onActivated: searchField.forceActiveFocus() }
     Shortcut { sequence: "Ctrl+M"; context: Qt.ApplicationShortcut; onActivated: win.workspaceMode = (win.workspaceMode === "map" ? "editor" : "map") }
     Shortcut { sequence: "Ctrl+P"; context: Qt.ApplicationShortcut; onActivated: exportPdfDialog.open() }
@@ -356,6 +366,10 @@ ApplicationWindow {
     Shortcut { sequence: "Q"; enabled: !win.isTypingInTextInput; context: Qt.ApplicationShortcut; onActivated: Qt.quit() }
 
     onViewModeChanged: {
+        if (previewEditSyncTimer.running) {
+            previewEditSyncTimer.stop();
+            backend.updateBodyFromDocument(previewArea.textDocument);
+        }
         backend.viewMode = viewMode;
         if (viewMode === "preview" || viewMode === "split")
             Qt.callLater(function() { win.syncPreviewFromBackend(true); });
@@ -369,9 +383,31 @@ ApplicationWindow {
         }
     }
 
+    Timer {
+        id: previewSyncTimer
+        interval: 500
+        repeat: false
+        onTriggered: {
+            if (win.viewMode !== "edit" && !previewArea.activeFocus)
+                win.syncPreviewFromBackend(false);
+        }
+    }
+
+    Timer {
+        id: previewEditSyncTimer
+        interval: 400
+        repeat: false
+        onTriggered: {
+            if (previewArea.activeFocus && !win.syncingPreview)
+                backend.updateBodyFromDocument(previewArea.textDocument);
+        }
+    }
+
     Connections {
         target: backend
         function onSelectionChanged() {
+            previewSyncTimer.stop();
+            previewEditSyncTimer.stop();
             var entrySwitched = (win.loadedEntryId !== backend.selectedId);
             if (entrySwitched) {
                 win.loadedEntryId = backend.selectedId;
@@ -388,6 +424,10 @@ ApplicationWindow {
                 bodyEditor.text = backend.selectedBody;
             if (!previewArea.activeFocus)
                 win.syncPreviewFromBackend(false);
+        }
+        function onBodyEdited() {
+            if (win.viewMode !== "edit" && !previewArea.activeFocus)
+                previewSyncTimer.restart();
         }
         function onInsertMarkdownSnippet(snippet) {
             var prevPos = bodyEditor.cursorPosition;
@@ -2412,7 +2452,13 @@ ApplicationWindow {
                                                 onLinkActivated: function(link) { Qt.openUrlExternally(link) }
                                                 onTextChanged: {
                                                     if (!win.syncingPreview && previewArea.activeFocus)
+                                                        previewEditSyncTimer.restart();
+                                                }
+                                                onActiveFocusChanged: {
+                                                    if (!activeFocus && previewEditSyncTimer.running) {
+                                                        previewEditSyncTimer.stop();
                                                         backend.updateBodyFromDocument(previewArea.textDocument);
+                                                    }
                                                 }
 
                                                 Keys.priority: Keys.BeforeItem

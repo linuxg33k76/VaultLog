@@ -86,22 +86,23 @@ Backend::Backend(Theme *theme, FilePicker *filePicker, const QString &settingsOr
     m_notifier.setReminder(m_reminderEnabled, m_reminderTime);
 
     m_autosaveTimer.setSingleShot(true);
-    m_autosaveTimer.setInterval(650);
+    m_autosaveTimer.setInterval(1200);
     connect(&m_autosaveTimer, &QTimer::timeout, this, &Backend::saveCurrentEntry);
+    connect(this, &Backend::selectionChanged, this, &Backend::wordCountChanged);
 
     m_diagTimer.setSingleShot(true);
-    m_diagTimer.setInterval(250);
+    m_diagTimer.setInterval(1000);
     connect(&m_diagTimer, &QTimer::timeout, this, &Backend::recheckDiagnostics);
 
     m_watchDebounce.setSingleShot(true);
-    m_watchDebounce.setInterval(450);
+    m_watchDebounce.setInterval(650);
     connect(&m_watchDebounce, &QTimer::timeout, this, &Backend::handleExternalFileChange);
     connect(&m_folderWatcher, &QFileSystemWatcher::directoryChanged, this, [this](const QString &) {
-        if (!m_selfWriteTimer.isValid() || m_selfWriteTimer.elapsed() > 750)
+        if (!m_selfWriteTimer.isValid() || m_selfWriteTimer.elapsed() > 2000)
             m_watchDebounce.start();
     });
     connect(&m_folderWatcher, &QFileSystemWatcher::fileChanged, this, [this](const QString &) {
-        if (!m_selfWriteTimer.isValid() || m_selfWriteTimer.elapsed() > 750)
+        if (!m_selfWriteTimer.isValid() || m_selfWriteTimer.elapsed() > 2000)
             m_watchDebounce.start();
     });
 
@@ -609,7 +610,6 @@ void Backend::updateTitle(const QString &title) {
     if (!m_hasSelection || m_current.title == title)
         return;
     m_current.title = title;
-    emit selectionChanged();
     markDirty(true);
     scheduleAutosave();
 }
@@ -618,10 +618,11 @@ void Backend::updateBody(const QString &body) {
     if (!m_hasSelection || m_current.body == body)
         return;
     m_current.body = body;
-    emit selectionChanged();
     markDirty(true);
     scheduleAutosave();
     m_diagTimer.start();
+    emit wordCountChanged();
+    emit bodyEdited();
 }
 
 bool Backend::updateBodyFromDocument(QQuickTextDocument *doc) {
@@ -637,7 +638,8 @@ bool Backend::updateBodyFromDocument(QQuickTextDocument *doc) {
     markDirty(true);
     scheduleAutosave();
     m_diagTimer.start();
-    emit selectionChanged();
+    emit wordCountChanged();
+    emit bodyEdited();
     return true;
 }
 
@@ -774,6 +776,10 @@ bool Backend::saveCurrentEntry() {
     if (!m_hasSelection)
         return false;
 
+    const QString oldFilePath = m_current.filePath;
+    const QString oldId = m_current.id;
+    const QStringList oldTags = m_current.tags;
+    const QString oldTitle = m_current.title;
     if (m_current.title.trimmed().isEmpty())
         m_current.title = Storage::deriveTitle(m_current);
 
@@ -794,12 +800,58 @@ bool Backend::saveCurrentEntry() {
         emit syncStateChanged();
     }
     markDirty(false);
-    reload();
-    if (m_hasSelection && m_current.body != inMemoryBody && (inMemoryBody + '\n') == m_current.body)
-        m_current.body = inMemoryBody;
-    if (m_hasSelection && m_current.title != inMemoryTitle && !inMemoryTitle.trimmed().isEmpty())
-        m_current.title = inMemoryTitle;
-    emit selectionChanged();
+
+    const bool relocated = (oldFilePath != m_current.filePath);
+    if (relocated) {
+        reload();
+        if (m_hasSelection && m_current.body != inMemoryBody && (inMemoryBody + '\n') == m_current.body)
+            m_current.body = inMemoryBody;
+        if (m_hasSelection && m_current.title != inMemoryTitle && !inMemoryTitle.trimmed().isEmpty())
+            m_current.title = inMemoryTitle;
+        emit selectionChanged();
+    } else {
+        // Fast in-place update: avoid rescanning every entry file on disk during autosave.
+        const auto it = std::find_if(m_allEntries.begin(), m_allEntries.end(),
+                                     [&oldId](const JournalEntry &e) { return e.id == oldId; });
+        bool metaChanged = (oldTitle != m_current.title || oldTags != m_current.tags);
+        if (it != m_allEntries.end()) {
+            const bool bodyPrefixChanged = (it->body.left(180) != m_current.body.left(180));
+            metaChanged = metaChanged || bodyPrefixChanged || (it->assets != m_current.assets);
+            *it = m_current;
+        } else {
+            m_allEntries.append(m_current);
+            metaChanged = true;
+        }
+
+        if (oldTags != m_current.tags) {
+            QHash<QString, int> tagCounts;
+            for (const JournalEntry &e : m_allEntries) {
+                for (const QString &tag : e.tags)
+                    tagCounts[tag] = tagCounts.value(tag) + 1;
+            }
+            QList<QPair<QString, int>> sortedTags;
+            for (auto tit = tagCounts.cbegin(); tit != tagCounts.cend(); ++tit)
+                sortedTags.append({tit.key(), tit.value()});
+            std::sort(sortedTags.begin(), sortedTags.end(), [](const auto &a, const auto &b) {
+                if (a.second != b.second)
+                    return a.second > b.second;
+                return a.first.compare(b.first, Qt::CaseInsensitive) < 0;
+            });
+            m_allTags.clear();
+            for (const auto &pair : sortedTags) {
+                QVariantMap item;
+                item.insert("name", pair.first);
+                item.insert("count", pair.second);
+                m_allTags.append(item);
+            }
+        }
+
+        if (metaChanged) {
+            rebuildFilteredEntries(false);
+            emit libraryChanged();
+        }
+    }
+
     setStatus(tr("Saved %1").arg(QFileInfo(m_current.filePath).fileName()));
     return true;
 }
@@ -1499,6 +1551,11 @@ void Backend::rebuildFolderWatcher() {
 }
 
 void Backend::handleExternalFileChange() {
+    if (m_autosaveTimer.isActive()) {
+        // Defer external sync reload while the user is actively typing.
+        m_watchDebounce.start();
+        return;
+    }
     if (m_dirty && m_hasSelection && !m_current.filePath.isEmpty() && QFileInfo::exists(m_current.filePath)) {
         const JournalEntry diskEntry = m_storage.loadEntryFromFile(m_current.filePath, m_current.journal);
         if (diskEntry.body != m_current.body || diskEntry.title != m_current.title) {
@@ -2139,9 +2196,19 @@ QVariantList Backend::selectedAssets() const {
 }
 
 int Backend::selectedWordCount() const {
-    if (!m_hasSelection || m_current.body.trimmed().isEmpty())
+    if (!m_hasSelection || m_current.body.isEmpty())
         return 0;
-    return m_current.body.split(QRegularExpression("\\s+"), Qt::SkipEmptyParts).size();
+    int count = 0;
+    bool inWord = false;
+    for (QChar ch : m_current.body) {
+        if (ch.isSpace()) {
+            inWord = false;
+        } else if (!inWord) {
+            inWord = true;
+            ++count;
+        }
+    }
+    return count;
 }
 
 void Backend::setMaxImageDimension(int dim) {
@@ -2431,7 +2498,9 @@ void Backend::recheckDiagnostics() {
     }
 
     if (m_spellCheckEnabled && m_spellChecker.hasDictionary()) {
-        m_spellIssues = JournalHighlighter::checkSpellingInDocument(m_current.body, m_spellChecker, true);
+        // Skip expensive Hunspell suggest() during background typing scans;
+        // suggestions load lazily on right-click or when ProofreadDialog opens.
+        m_spellIssues = JournalHighlighter::checkSpellingInDocument(m_current.body, m_spellChecker, false);
         for (const SpellIssue &si : m_spellIssues) {
             QVariantMap m;
             m.insert("kind", QStringLiteral("spell"));
@@ -2439,8 +2508,8 @@ void Backend::recheckDiagnostics() {
             m.insert("length", si.length);
             m.insert("word", si.word);
             m.insert("message", tr("Unknown word: \"%1\"").arg(si.word));
-            m.insert("replacement", si.suggestions.isEmpty() ? QString() : si.suggestions.first());
-            m.insert("suggestions", si.suggestions);
+            m.insert("replacement", QString());
+            m.insert("suggestions", QStringList());
             m_proofreadIssues.append(m);
         }
     }
@@ -2465,6 +2534,27 @@ void Backend::recheckDiagnostics() {
     });
 
     emit diagnosticsChanged();
+}
+
+void Backend::prepareProofreadSuggestions() {
+    if (!m_hasSelection || !m_spellCheckEnabled || !m_spellChecker.hasDictionary())
+        return;
+
+    bool changed = false;
+    for (int i = 0; i < m_proofreadIssues.size(); ++i) {
+        QVariantMap m = m_proofreadIssues.at(i).toMap();
+        if (m.value("kind").toString() != QLatin1String("spell"))
+            continue;
+        if (!m.value("suggestions").toStringList().isEmpty())
+            continue;
+        const QStringList suggs = m_spellChecker.suggestions(m.value("word").toString(), 5);
+        m.insert("suggestions", suggs);
+        m.insert("replacement", suggs.isEmpty() ? QString() : suggs.first());
+        m_proofreadIssues[i] = m;
+        changed = true;
+    }
+    if (changed)
+        emit diagnosticsChanged();
 }
 
 void Backend::refreshHighlighter() {

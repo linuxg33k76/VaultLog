@@ -103,6 +103,7 @@ bool SpellChecker::loadDictionary(const QString &name) {
 
     const std::string enc = m_hunspell->get_dict_encoding();
     m_utf8Dict = (QString::fromStdString(enc).compare("UTF-8", Qt::CaseInsensitive) == 0 || enc.empty());
+    m_wordCache.clear();
     emit dictionaryChanged();
     return true;
 }
@@ -133,19 +134,21 @@ bool SpellChecker::isCorrect(const QString &word) const {
     if (!m_hunspell)
         return true;
 
-    const QByteArray encoded = encodeWord(trimmed);
-    if (m_hunspell->spell(encoded.toStdString()))
-        return true;
+    const auto cached = m_wordCache.constFind(trimmed);
+    if (cached != m_wordCache.constEnd())
+        return cached.value();
 
-    // Normalize smart apostrophes to ASCII apostrophe for contractions (don’t -> don't).
-    if (trimmed.contains(QChar(0x2019))) {
+    bool ok = m_hunspell->spell(encodeWord(trimmed).toStdString());
+    if (!ok && trimmed.contains(QChar(0x2019))) {
+        // Normalize smart apostrophes to ASCII apostrophe for contractions (don’t -> don't).
         QString ascii = trimmed;
         ascii.replace(QChar(0x2019), QLatin1Char('\''));
-        if (m_hunspell->spell(encodeWord(ascii).toStdString()))
-            return true;
+        ok = m_hunspell->spell(encodeWord(ascii).toStdString());
     }
-
-    return false;
+    if (m_wordCache.size() > 8192)
+        m_wordCache.clear();
+    m_wordCache.insert(trimmed, ok);
+    return ok;
 }
 
 QStringList SpellChecker::suggestions(const QString &word, int maxCount) const {
@@ -180,6 +183,7 @@ bool SpellChecker::addPersonalWord(const QString &word) {
     m_personalLookup.insert(clean);
     m_personalLookup.insert(clean.toLower());
     const bool saved = savePersonalDictionary();
+    m_wordCache.clear();
     emit personalDictionaryChanged();
     return saved;
 }
@@ -195,6 +199,7 @@ bool SpellChecker::removePersonalWord(const QString &word) {
         m_personalLookup.insert(w.toLower());
     }
     const bool saved = savePersonalDictionary();
+    m_wordCache.clear();
     emit personalDictionaryChanged();
     return saved;
 }
@@ -203,6 +208,7 @@ void SpellChecker::clearPersonalDictionary() {
     m_personalWordsList.clear();
     m_personalLookup.clear();
     savePersonalDictionary();
+    m_wordCache.clear();
     emit personalDictionaryChanged();
 }
 
@@ -212,6 +218,7 @@ void SpellChecker::ignoreForSession(const QString &word) {
         return;
     m_sessionIgnore.insert(clean);
     m_sessionIgnore.insert(clean.toLower());
+    m_wordCache.clear();
     emit personalDictionaryChanged();
 }
 

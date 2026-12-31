@@ -64,13 +64,17 @@ QList<QPair<int, int>> GrammarChecker::markdownSkipSpans(const QString &line) {
     };
 
     // Inline code `...`
-    addMatches(QRegularExpression(R"re(`[^`]+`)re"));
+    static const QRegularExpression codeSpanRe(R"re(`[^`]+`)re");
+    addMatches(codeSpanRe);
     // Markdown link/image targets ](target)
-    addMatches(QRegularExpression(R"re(!?\[[^\]]*\]\(([^\)]+)\))re"), 1);
+    static const QRegularExpression mdLinkRe(R"re(!?\[[^\]]*\]\(([^\)]+)\))re");
+    addMatches(mdLinkRe, 1);
     // URLs
-    addMatches(QRegularExpression(R"re(https?://\S+)re"));
+    static const QRegularExpression urlRe(R"re(https?://\S+)re");
+    addMatches(urlRe);
     // Hashtags
-    addMatches(QRegularExpression(R"re((?:^|\s)(#[A-Za-z][A-Za-z0-9_-]*))re"), 1);
+    static const QRegularExpression hashTagRe(R"re((?:^|\s)(#[A-Za-z][A-Za-z0-9_-]*))re");
+    addMatches(hashTagRe, 1);
 
     return spans;
 }

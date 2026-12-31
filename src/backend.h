@@ -72,7 +72,7 @@ class Backend : public QObject {
     Q_PROPERTY(QStringList selectedTags READ selectedTags NOTIFY selectionChanged)
     Q_PROPERTY(QVariantList selectedAssets READ selectedAssets NOTIFY selectionChanged)
     Q_PROPERTY(QString selectedFilePath READ selectedFilePath NOTIFY selectionChanged)
-    Q_PROPERTY(int selectedWordCount READ selectedWordCount NOTIFY selectionChanged)
+    Q_PROPERTY(int selectedWordCount READ selectedWordCount NOTIFY wordCountChanged)
     Q_PROPERTY(bool selectedIsConflict READ selectedIsConflict NOTIFY selectionChanged)
     Q_PROPERTY(QString selectedConflictInfo READ selectedConflictInfo NOTIFY selectionChanged)
     Q_PROPERTY(bool dirty READ dirty NOTIFY dirtyChanged)
@@ -342,6 +342,7 @@ public:
     Q_INVOKABLE void ignoreGrammarRule(const QString &ruleId);
     Q_INVOKABLE void resetIgnoredGrammarRules();
     Q_INVOKABLE QVariantMap issueAtCursor(int cursorPos) const;
+    Q_INVOKABLE void prepareProofreadSuggestions();
     Q_INVOKABLE bool applyTextReplacement(int start, int length, const QString &replacement);
 
 signals:
@@ -352,6 +353,8 @@ signals:
     void libraryChanged();
     void filterChanged();
     void selectionChanged();
+    void bodyEdited();
+    void wordCountChanged();
     void dirtyChanged();
     void statusChanged();
     void weatherErrorChanged();

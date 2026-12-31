@@ -3,6 +3,7 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QFont>
+#include <QHash>
 #include <QImageReader>
 #include <QRegularExpression>
 #include <QTextBlock>
@@ -86,10 +87,29 @@ QString buildImageTag(const QString &alt, const QString &rawTarget,
     const QString localPath = resolveLocalImagePath(rawTarget, entryDirPath);
 
     QSize sz;
-    if (!localPath.isEmpty() && QFileInfo::exists(localPath)) {
-        QImageReader reader(localPath);
-        reader.setAutoTransform(true);
-        sz = reader.size();
+    if (!localPath.isEmpty()) {
+        struct CachedImageSize {
+            qint64 fileSize = -1;
+            qint64 mtimeMs = -1;
+            QSize size;
+        };
+        static QHash<QString, CachedImageSize> s_sizeCache;
+        const QFileInfo fi(localPath);
+        if (fi.exists()) {
+            const qint64 fsize = fi.size();
+            const qint64 mtime = fi.lastModified().toMSecsSinceEpoch();
+            const auto it = s_sizeCache.constFind(localPath);
+            if (it != s_sizeCache.constEnd() && it->fileSize == fsize && it->mtimeMs == mtime) {
+                sz = it->size;
+            } else {
+                QImageReader reader(localPath);
+                reader.setAutoTransform(true);
+                sz = reader.size();
+                if (s_sizeCache.size() > 512)
+                    s_sizeCache.clear();
+                s_sizeCache.insert(localPath, {fsize, mtime, sz});
+            }
+        }
     }
 
     QString attrs = QString("src=\"%1\" alt=\"%2\"")
