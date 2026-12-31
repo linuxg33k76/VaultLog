@@ -1181,6 +1181,37 @@ private slots:
         QVERIFY(html.contains("<pre "));
     }
 
+    void markdownPreviewPreservesExtraBlankLines()
+    {
+        const QString spacerTag = QStringLiteral("<p style=\"margin-top:0px; margin-bottom:0px;\">&nbsp;</p>");
+
+        // 1 blank line (normal paragraph break): no extra spacer
+        const QString singleBreak = "Para one\n\nPara two";
+        const QString singleHtml = MarkdownPreview::toHtml(singleBreak, {}, 400);
+        QCOMPARE(singleHtml.count(spacerTag), 0);
+
+        // 2 consecutive blank lines -> 1 spacer; 3 consecutive -> 2 spacers
+        const QString multiMd = "Para one\n\n\nPara two\n\n\n\n## Next Heading\n\nAfter\n\n\n```\nline1\n\nline2\n```";
+        const QString multiHtml = MarkdownPreview::toHtml(multiMd, {}, 400);
+        QCOMPARE(multiHtml.count(spacerTag), 4); // 1 after Para one, 2 before Heading, 1 before code block
+        // Explicit spacers before heading suppress the smaller auto-spacer
+        QVERIFY(!multiHtml.contains("font-size:8px;\">&nbsp;</p>"));
+
+        // Round-trip through QTextDocument preserves exact extra blank lines
+        QTextDocument doc;
+        doc.setHtml(multiHtml);
+        const QString roundTripped = MarkdownPreview::documentToMarkdown(&doc);
+        QCOMPARE(roundTripped, multiMd);
+
+        // Heading with NO extra blank line still does NOT gain phantom blank lines on round-trip
+        const QString headingMd = "Intro\n\n## Section\n\nBody";
+        const QString headingHtml = MarkdownPreview::toHtml(headingMd, {}, 400);
+        QVERIFY(headingHtml.contains("font-size:8px;\">&nbsp;</p>"));
+        QTextDocument hDoc;
+        hDoc.setHtml(headingHtml);
+        QCOMPARE(MarkdownPreview::documentToMarkdown(&hDoc), headingMd);
+    }
+
     void firstLaunchPromptsAndPersistsPrimaryFolder()
     {
         QTemporaryDir baseDir;

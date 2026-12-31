@@ -249,6 +249,17 @@ QString MarkdownPreview::toHtml(const QString &markdown,
     enum class ListKind { None, Unordered, Ordered };
     ListKind listKind = ListKind::None;
     bool hasRenderedBlock = false;
+    int pendingBlankLines = 0;
+
+    auto emitExtraBlankLines = [&]() {
+        const int extra = qMax(0, pendingBlankLines - 1);
+        pendingBlankLines = 0;
+        if (extra <= 0)
+            return false;
+        for (int i = 0; i < extra; ++i)
+            html += QStringLiteral("<p style=\"margin-top:0px; margin-bottom:0px;\">&nbsp;</p>");
+        return true;
+    };
 
     auto flushParagraph = [&]() {
         if (paragraphLines.isEmpty())
@@ -333,6 +344,10 @@ QString MarkdownPreview::toHtml(const QString &markdown,
 
         if (fenceRe.match(line).hasMatch()) {
             flushAllOpenBlocks();
+            if (hasRenderedBlock)
+                emitExtraBlankLines();
+            else
+                pendingBlankLines = 0;
             inCodeBlock = true;
             codeLines.clear();
             continue;
@@ -340,6 +355,8 @@ QString MarkdownPreview::toHtml(const QString &markdown,
 
         if (trimmed.isEmpty()) {
             flushAllOpenBlocks();
+            if (hasRenderedBlock)
+                ++pendingBlankLines;
             continue;
         }
 
@@ -347,10 +364,12 @@ QString MarkdownPreview::toHtml(const QString &markdown,
         const auto hm = headingRe.match(line);
         if (hm.hasMatch()) {
             flushAllOpenBlocks();
+            const bool hadExplicitSpacers = hasRenderedBlock ? emitExtraBlankLines() : false;
+            pendingBlankLines = 0;
             const int level = qBound(1, static_cast<int>(hm.captured(1).size()), 4);
             const QString inner = renderInlineMarkdown(hm.captured(2), entryDirPath, maxImageWidth, theme);
 
-            if (hasRenderedBlock) {
+            if (hasRenderedBlock && !hadExplicitSpacers) {
                 // Explicit vertical line return spacer before subsequent heading sections
                 html += QString("<p style=\"margin-top:0; margin-bottom:0; font-size:%1%2;\">&nbsp;</p>")
                             .arg(theme.usePointUnits ? 6 : 8)
@@ -382,6 +401,7 @@ QString MarkdownPreview::toHtml(const QString &markdown,
         // Horizontal rule
         if (isHorizontalRule(trimmed)) {
             flushAllOpenBlocks();
+            emitExtraBlankLines();
             html += QString("<hr style=\"margin-top:12px; margin-bottom:12px; color:%1;\"/>")
                         .arg(theme.border.name());
             hasRenderedBlock = true;
@@ -393,6 +413,8 @@ QString MarkdownPreview::toHtml(const QString &markdown,
         if (qm.hasMatch()) {
             flushParagraph();
             closeList();
+            if (quoteLines.isEmpty())
+                emitExtraBlankLines();
             quoteLines.append(qm.captured(1));
             continue;
         } else {
@@ -405,6 +427,7 @@ QString MarkdownPreview::toHtml(const QString &markdown,
             flushParagraph();
             if (listKind != ListKind::Unordered) {
                 closeList();
+                emitExtraBlankLines();
                 html += QStringLiteral("<ul style=\"margin-top:4px; margin-bottom:10px; list-style-type:none; -qt-list-indent:0;\">");
                 listKind = ListKind::Unordered;
             }
@@ -426,6 +449,7 @@ QString MarkdownPreview::toHtml(const QString &markdown,
             flushParagraph();
             if (listKind != ListKind::Unordered) {
                 closeList();
+                emitExtraBlankLines();
                 html += QStringLiteral("<ul style=\"margin-top:4px; margin-bottom:10px;\">");
                 listKind = ListKind::Unordered;
             }
@@ -441,6 +465,7 @@ QString MarkdownPreview::toHtml(const QString &markdown,
             flushParagraph();
             if (listKind != ListKind::Ordered) {
                 closeList();
+                emitExtraBlankLines();
                 html += QStringLiteral("<ol style=\"margin-top:4px; margin-bottom:10px;\">");
                 listKind = ListKind::Ordered;
             }
@@ -452,6 +477,8 @@ QString MarkdownPreview::toHtml(const QString &markdown,
 
         // Regular paragraph line (keeps inline images and inline text together cleanly)
         closeList();
+        if (paragraphLines.isEmpty())
+            emitExtraBlankLines();
         paragraphLines.append(line);
     }
 
@@ -584,10 +611,38 @@ QString serializeBlockInline(const QTextBlock &block,
     return out;
 }
 
+bool isAutoHeadingSpacer(const QTextBlock &block) {
+    // Matches the smaller vertical spacer paragraph injected automatically before headings in toHtml().
+    for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it) {
+        const QTextFragment frag = it.fragment();
+        if (!frag.isValid())
+            continue;
+        const QTextCharFormat cf = frag.charFormat();
+        const QVariant px = cf.property(QTextFormat::FontPixelSize);
+        if (px.isValid() && px.toInt() > 0 && px.toInt() <= 9)
+            return true;
+        if (cf.fontPointSize() > 0.0 && cf.fontPointSize() <= 7.5)
+            return true;
+    }
+    return false;
+}
+
 QString serializeFrameChildren(const QTextFrame *frame, const QString &entryDirPath) {
-    QStringList sections;
+    QString result;
+    int pendingSpacers = 0;
     QTextFrame::iterator it = frame->begin();
     bool prevWasListItem = false;
+
+    auto appendSection = [&](const QString &section, bool mergeIntoList = false) {
+        if (mergeIntoList && !result.isEmpty()) {
+            result += "\n" + section;
+        } else if (result.isEmpty()) {
+            result = section;
+        } else {
+            result += QString(2 + pendingSpacers, '\n') + section;
+        }
+        pendingSpacers = 0;
+    };
 
     while (!it.atEnd()) {
         if (QTextFrame *childFrame = it.currentFrame()) {
@@ -606,7 +661,7 @@ QString serializeFrameChildren(const QTextFrame *frame, const QString &entryDirP
                             codeLines.append(line);
                         }
                     }
-                    sections.append(QString("```\n%1\n```").arg(codeLines.join('\n')));
+                    appendSection(QString("```\n%1\n```").arg(codeLines.join('\n')));
                 } else if (table->columns() == 2 && table->rows() >= 1) {
                     // Accent-bar blockquote table from toHtml()
                     QStringList quoteLines;
@@ -619,14 +674,16 @@ QString serializeFrameChildren(const QTextFrame *frame, const QString &entryDirP
                                 quoteLines.append("> " + part);
                         }
                     }
-                    sections.append(quoteLines.join('\n'));
+                    appendSection(quoteLines.join('\n'));
                 } else {
-                    sections.append(serializeFrameChildren(childFrame, entryDirPath));
+                    const QString nested = serializeFrameChildren(childFrame, entryDirPath);
+                    if (!nested.isEmpty())
+                        appendSection(nested);
                 }
             } else {
                 const QString nested = serializeFrameChildren(childFrame, entryDirPath);
                 if (!nested.isEmpty())
-                    sections.append(nested);
+                    appendSection(nested);
             }
             ++it;
             continue;
@@ -641,7 +698,7 @@ QString serializeFrameChildren(const QTextFrame *frame, const QString &entryDirP
         const QTextBlockFormat bf = block.blockFormat();
         if (bf.hasProperty(QTextFormat::BlockTrailingHorizontalRulerWidth)) {
             prevWasListItem = false;
-            sections.append(QStringLiteral("---"));
+            appendSection(QStringLiteral("---"));
             ++it;
             continue;
         }
@@ -651,7 +708,7 @@ QString serializeFrameChildren(const QTextFrame *frame, const QString &entryDirP
             prevWasListItem = false;
             const QString text = serializeBlockInline(block, entryDirPath, true).trimmed();
             if (!text.isEmpty())
-                sections.append(QString(qBound(1, headingLevel, 6), '#') + " " + text);
+                appendSection(QString(qBound(1, headingLevel, 6), '#') + " " + text);
             ++it;
             continue;
         }
@@ -681,10 +738,7 @@ QString serializeFrameChildren(const QTextFrame *frame, const QString &entryDirP
                 line = "- " + serializeBlockInline(block, entryDirPath);
             }
 
-            if (prevWasListItem && !sections.isEmpty())
-                sections.last() += "\n" + line;
-            else
-                sections.append(line);
+            appendSection(line, prevWasListItem);
             prevWasListItem = true;
             ++it;
             continue;
@@ -694,17 +748,19 @@ QString serializeFrameChildren(const QTextFrame *frame, const QString &entryDirP
         const QString plain = block.text();
         const bool onlyNbsp = !plain.isEmpty() && QString(plain).remove(QChar::Nbsp).trimmed().isEmpty();
         if (onlyNbsp || plain.isEmpty()) {
+            if (!result.isEmpty() && !isAutoHeadingSpacer(block))
+                ++pendingSpacers;
             ++it;
             continue;
         }
 
         const QString inlineMd = serializeBlockInline(block, entryDirPath);
         if (!inlineMd.trimmed().isEmpty())
-            sections.append(inlineMd);
+            appendSection(inlineMd);
         ++it;
     }
 
-    return sections.join(QStringLiteral("\n\n"));
+    return result;
 }
 
 } // namespace
