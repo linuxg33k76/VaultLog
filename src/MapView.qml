@@ -89,7 +89,7 @@ Item {
     Rectangle {
         id: viewport
         anchors.fill: parent
-        color: "#151821"
+        color: theme.mapBackground
         clip: true
 
         readonly property double centerWorldX: lonToWorldX(centerLon)
@@ -176,8 +176,8 @@ Item {
                     width: parent.width
                     height: parent.width
                     radius: width / 2
-                    color: isActive ? theme.accent : "#e05a47"
-                    border.color: "white"
+                    color: isActive ? theme.accent : theme.danger
+                    border.color: theme.badgeRing
                     border.width: 2
 
                     Text {
@@ -192,7 +192,7 @@ Item {
                     anchors.bottom: parent.bottom
                     width: 4
                     height: 8
-                    color: isActive ? theme.accent : "#e05a47"
+                    color: isActive ? theme.accent : theme.danger
                 }
 
                 TapHandler {

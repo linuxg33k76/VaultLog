@@ -17,8 +17,8 @@ Switch {
         y: parent.height / 2 - height / 2
         radius: theme.leatherEnabled ? 4 : 9
         color: control.checked ? theme.accent : theme.surfaceElevated
-        border.width: 1
-        border.color: control.checked ? theme.accent : (theme.leatherEnabled ? theme.leatherEdge : theme.border)
+        border.width: control.activeFocus ? 2 : 1
+        border.color: (control.checked || control.activeFocus) ? theme.accent : (theme.leatherEnabled ? theme.leatherEdge : theme.border)
 
         Rectangle {
             x: control.checked ? parent.width - width - 2 : 2

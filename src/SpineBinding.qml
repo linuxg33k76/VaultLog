@@ -58,7 +58,7 @@ Item {
             anchors.fill: parent
             anchors.leftMargin: 2
             anchors.rightMargin: 2
-            color: "#0b0f0e"
+            color: theme.spineShadow
             border.width: 1
             border.color: theme.leatherEdge
         }
@@ -71,7 +71,7 @@ Item {
             anchors.topMargin: 24
             anchors.bottomMargin: 24
             width: 3
-            color: "#2a1f16"
+            color: theme.spineBand
             opacity: 0.9
         }
 
@@ -99,7 +99,7 @@ Item {
                 width: 14
                 height: 14
                 radius: 7
-                color: "#1b2321"
+                color: theme.spineReel
                 border.width: 1.5
                 border.color: theme.accent
 
@@ -108,7 +108,7 @@ Item {
                     width: 6
                     height: 6
                     radius: 3
-                    color: "#0a0d0c"
+                    color: theme.spineReelCore
                     border.width: 0.8
                     border.color: theme.muted
                 }

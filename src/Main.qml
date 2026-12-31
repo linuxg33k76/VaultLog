@@ -508,18 +508,24 @@ ApplicationWindow {
                                 font.family: theme.uiFontFamily
                                 font.letterSpacing: 0.7
                                 color: theme.muted
-                                font.pixelSize: 8
+                                font.pixelSize: 10
                             }
                         }
                     }
 
                     Rectangle {
+                        id: newEntryBtn
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 30
+                        Layout.preferredHeight: 32
                         radius: theme.leatherEnabled ? 4 : Math.max(theme.radius, 8)
                         color: newEntryHover.hovered ? theme.accent : (theme.leatherEnabled ? "transparent" : theme.accent)
-                        border.width: theme.leatherEnabled ? 1 : 0
+                        border.width: newEntryBtn.activeFocus ? 2 : (theme.leatherEnabled ? 1 : 0)
                         border.color: theme.accent
+                        activeFocusOnTab: true
+                        Accessible.role: Accessible.Button
+                        Accessible.name: qsTr("New entry")
+                        Keys.onReturnPressed: { backend.newEntry(); bodyEditor.forceActiveFocus(); }
+                        Keys.onSpacePressed: { backend.newEntry(); bodyEditor.forceActiveFocus(); }
 
                         HoverHandler { id: newEntryHover }
 
@@ -531,7 +537,7 @@ ApplicationWindow {
                             font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
                             font.letterSpacing: theme.leatherEnabled ? 0.9 : 0
                             color: (newEntryHover.hovered || !theme.leatherEnabled) ? theme.accentForeground : theme.accent
-                            font.pixelSize: 11
+                            font.pixelSize: 12
                             font.bold: true
                         }
 
@@ -570,8 +576,8 @@ ApplicationWindow {
                                 }
                                 Item { Layout.fillWidth: true }
                                 Rectangle {
-                                    width: todayLabel.implicitWidth + 10
-                                    height: 17
+                                    Layout.preferredWidth: todayLabel.implicitWidth + 10
+                                    Layout.preferredHeight: 19
                                     radius: theme.leatherEnabled ? 3 : Math.max(theme.radius, 6)
                                     color: backend.journaledToday ? theme.accent : theme.surfaceElevated
                                     Text {
@@ -581,7 +587,7 @@ ApplicationWindow {
                                         font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
                                         font.letterSpacing: theme.leatherEnabled ? 0.5 : 0
                                         color: backend.journaledToday ? theme.accentForeground : theme.muted
-                                        font.pixelSize: 9
+                                        font.pixelSize: 10
                                         font.bold: true
                                     }
                                 }
@@ -628,7 +634,7 @@ ApplicationWindow {
                                 font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
                                 font.letterSpacing: theme.leatherEnabled ? 0.9 : 0
                                 color: theme.leatherEnabled ? theme.brass : theme.muted
-                                font.pixelSize: 10
+                                font.pixelSize: 11
                                 font.bold: true
                                 Layout.topMargin: 4
                             }
@@ -641,14 +647,22 @@ ApplicationWindow {
                                     { id: "media", label: qsTr("With Media") }
                                 ]
                                 delegate: Rectangle {
+                                    id: viewNavRow
                                     required property var modelData
                                     Layout.fillWidth: true
-                                    Layout.preferredHeight: 26
-                                    height: 26
+                                    Layout.preferredHeight: 28
+                                    height: 28
                                     radius: Math.max(theme.radius, 7)
                                     color: (win.workspaceMode === "editor" && backend.quickFilter === modelData.id)
                                            ? theme.surfaceElevated
                                            : (viewHover.hovered ? theme.surface : "transparent")
+                                    border.width: viewNavRow.activeFocus ? 1.5 : 0
+                                    border.color: theme.accent
+                                    activeFocusOnTab: true
+                                    Accessible.role: Accessible.Button
+                                    Accessible.name: modelData.label
+                                    Keys.onReturnPressed: { win.workspaceMode = "editor"; backend.setQuickFilter(modelData.id); }
+                                    Keys.onSpacePressed: { win.workspaceMode = "editor"; backend.setQuickFilter(modelData.id); }
 
                                     HoverHandler { id: viewHover }
 
@@ -658,29 +672,37 @@ ApplicationWindow {
                                         anchors.rightMargin: 8
                                         Text {
                                             Layout.fillWidth: true
-                                            text: modelData.label
-                                            color: (win.workspaceMode === "editor" && backend.quickFilter === modelData.id) ? theme.accent : theme.foreground
-                                            font.pixelSize: 11
-                                            font.bold: win.workspaceMode === "editor" && backend.quickFilter === modelData.id
+                                            text: viewNavRow.modelData.label
+                                            color: (win.workspaceMode === "editor" && backend.quickFilter === viewNavRow.modelData.id) ? theme.accent : theme.foreground
+                                            font.pixelSize: 12
+                                            font.bold: win.workspaceMode === "editor" && backend.quickFilter === viewNavRow.modelData.id
                                         }
                                     }
                                     TapHandler {
                                         onTapped: {
                                             win.workspaceMode = "editor";
-                                            backend.setQuickFilter(modelData.id);
+                                            backend.setQuickFilter(viewNavRow.modelData.id);
                                         }
                                     }
                                 }
                             }
 
                             Rectangle {
+                                id: mapNavRow
                                 Layout.fillWidth: true
-                                Layout.preferredHeight: 26
-                                height: 26
+                                Layout.preferredHeight: 28
+                                height: 28
                                 radius: Math.max(theme.radius, 7)
                                 color: win.workspaceMode === "map"
                                        ? theme.surfaceElevated
                                        : (mapViewHover.hovered ? theme.surface : "transparent")
+                                border.width: mapNavRow.activeFocus ? 1.5 : 0
+                                border.color: theme.accent
+                                activeFocusOnTab: true
+                                Accessible.role: Accessible.Button
+                                Accessible.name: qsTr("Map View")
+                                Keys.onReturnPressed: win.workspaceMode = "map"
+                                Keys.onSpacePressed: win.workspaceMode = "map"
 
                                 HoverHandler { id: mapViewHover }
 
@@ -692,13 +714,13 @@ ApplicationWindow {
                                         Layout.fillWidth: true
                                         text: qsTr("🗺 Map View")
                                         color: win.workspaceMode === "map" ? theme.accent : theme.foreground
-                                        font.pixelSize: 11
+                                        font.pixelSize: 12
                                         font.bold: win.workspaceMode === "map"
                                     }
                                     Text {
                                         text: backend.mapEntries.length
                                         color: theme.muted
-                                        font.pixelSize: 10
+                                        font.pixelSize: 11
                                     }
                                 }
                                 TapHandler { onTapped: win.workspaceMode = "map" }
@@ -714,17 +736,18 @@ ApplicationWindow {
                                     font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
                                     font.letterSpacing: theme.leatherEnabled ? 0.9 : 0
                                     color: theme.leatherEnabled ? theme.brass : theme.muted
-                                    font.pixelSize: 10
+                                    font.pixelSize: 11
                                     font.bold: true
                                 }
                                 UiButton {
                                     flat: true
-                                    implicitWidth: 22
-                                    implicitHeight: 22
+                                    implicitWidth: 26
+                                    implicitHeight: 26
                                     leftPadding: 0
                                     rightPadding: 0
                                     text: "+"
                                     font.bold: true
+                                    Accessible.name: qsTr("Create New Journal")
                                     ToolTip.visible: hovered
                                     ToolTip.text: qsTr("Create New Journal")
                                     onClicked: journalDialog.openCreate()
@@ -732,13 +755,21 @@ ApplicationWindow {
                             }
 
                             Rectangle {
+                                id: allJournalsRow
                                 Layout.fillWidth: true
-                                Layout.preferredHeight: 26
-                                height: 26
+                                Layout.preferredHeight: 28
+                                height: 28
                                 radius: Math.max(theme.radius, 7)
                                 color: backend.activeJournal === ""
                                        ? theme.surfaceElevated
                                        : (allJournalsHover.hovered ? theme.surface : "transparent")
+                                border.width: allJournalsRow.activeFocus ? 1.5 : 0
+                                border.color: theme.accent
+                                activeFocusOnTab: true
+                                Accessible.role: Accessible.Button
+                                Accessible.name: qsTr("All Journals")
+                                Keys.onReturnPressed: backend.setActiveJournal("")
+                                Keys.onSpacePressed: backend.setActiveJournal("")
 
                                 HoverHandler { id: allJournalsHover }
 
@@ -750,7 +781,7 @@ ApplicationWindow {
                                         Layout.fillWidth: true
                                         text: qsTr("All Journals")
                                         color: backend.activeJournal === "" ? theme.accent : theme.foreground
-                                        font.pixelSize: 11
+                                        font.pixelSize: 12
                                         font.bold: backend.activeJournal === ""
                                     }
                                 }
@@ -763,12 +794,19 @@ ApplicationWindow {
                                     id: journalRow
                                     required property string modelData
                                     Layout.fillWidth: true
-                                    Layout.preferredHeight: 26
-                                    height: 26
+                                    Layout.preferredHeight: 28
+                                    height: 28
                                     radius: Math.max(theme.radius, 7)
                                     color: backend.activeJournal === modelData
                                            ? theme.surfaceElevated
                                            : (journalHover.hovered ? theme.surface : "transparent")
+                                    border.width: journalRow.activeFocus ? 1.5 : 0
+                                    border.color: theme.accent
+                                    activeFocusOnTab: true
+                                    Accessible.role: Accessible.Button
+                                    Accessible.name: journalRow.modelData
+                                    Keys.onReturnPressed: backend.setActiveJournal(journalRow.modelData)
+                                    Keys.onSpacePressed: backend.setActiveJournal(journalRow.modelData)
 
                                     HoverHandler { id: journalHover }
 
@@ -782,20 +820,32 @@ ApplicationWindow {
                                             Layout.fillWidth: true
                                             text: (backend.journalIcons[journalRow.modelData] || "📓") + " " + journalRow.modelData
                                             color: backend.activeJournal === journalRow.modelData ? theme.accent : theme.foreground
-                                            font.pixelSize: 11
+                                            font.pixelSize: 12
                                             elide: Text.ElideRight
                                         }
-                                        Text {
-                                            text: "✎"
-                                            color: theme.muted
-                                            font.pixelSize: 10
-                                            visible: journalHover.hovered
+                                        Rectangle {
+                                            Layout.preferredWidth: 24
+                                            Layout.preferredHeight: 24
+                                            radius: 4
+                                            color: editJournalHover.hovered ? theme.surface : "transparent"
+                                            visible: journalHover.hovered || journalRow.activeFocus
+                                            Accessible.role: Accessible.Button
+                                            Accessible.name: qsTr("Edit or rename %1").arg(journalRow.modelData)
+                                            ToolTip.visible: editJournalHover.hovered
+                                            ToolTip.text: qsTr("Edit / Rename Journal")
+                                            HoverHandler { id: editJournalHover }
+                                            Text {
+                                                anchors.centerIn: parent
+                                                text: "✎"
+                                                color: theme.muted
+                                                font.pixelSize: 11
+                                            }
                                             TapHandler { onTapped: journalDialog.openEditIcon(journalRow.modelData) }
                                         }
                                         Text {
                                             text: backend.journalCounts[journalRow.modelData] || 0
                                             color: theme.muted
-                                            font.pixelSize: 10
+                                            font.pixelSize: 11
                                         }
                                     }
                                     TapHandler { onTapped: backend.setActiveJournal(journalRow.modelData) }
@@ -820,14 +870,16 @@ ApplicationWindow {
                                     font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
                                     font.letterSpacing: theme.leatherEnabled ? 0.9 : 0
                                     color: theme.leatherEnabled ? theme.brass : theme.muted
-                                    font.pixelSize: 10
+                                    font.pixelSize: 11
                                     font.bold: true
                                 }
                                 Text {
                                     text: qsTr("clear")
                                     color: theme.accent
-                                    font.pixelSize: 10
+                                    font.pixelSize: 11
                                     visible: backend.tagFilter !== ""
+                                    Accessible.role: Accessible.Button
+                                    Accessible.name: qsTr("Clear tag filter")
                                     TapHandler { onTapped: backend.setTagFilter("") }
                                 }
                             }
@@ -835,14 +887,22 @@ ApplicationWindow {
                             Repeater {
                                 model: backend.allTags
                                 delegate: Rectangle {
+                                    id: tagFilterRow
                                     required property var modelData
                                     Layout.fillWidth: true
-                                    Layout.preferredHeight: 23
-                                    height: 23
+                                    Layout.preferredHeight: 26
+                                    height: 26
                                     radius: Math.max(theme.radius, 7)
                                     color: backend.tagFilter === modelData.name
                                            ? theme.surfaceElevated
                                            : (tagHover.hovered ? theme.surface : "transparent")
+                                    border.width: tagFilterRow.activeFocus ? 1.5 : 0
+                                    border.color: theme.accent
+                                    activeFocusOnTab: true
+                                    Accessible.role: Accessible.Button
+                                    Accessible.name: "#" + modelData.name
+                                    Keys.onReturnPressed: backend.setTagFilter(modelData.name)
+                                    Keys.onSpacePressed: backend.setTagFilter(modelData.name)
 
                                     HoverHandler { id: tagHover }
 
@@ -919,12 +979,15 @@ ApplicationWindow {
 
                         UiButton {
                             implicitWidth: 30
-                            implicitHeight: 27
+                            implicitHeight: 28
                             leftPadding: 0
                             rightPadding: 0
                             flat: true
                             text: "?"
-                            font.pixelSize: 11
+                            font.pixelSize: 12
+                            Accessible.name: qsTr("Keyboard shortcuts and help")
+                            ToolTip.visible: hovered
+                            ToolTip.text: qsTr("Keyboard Shortcuts (F1 / ?)")
                             onClicked: helpOverlay.visible = true
                         }
                     }
@@ -960,7 +1023,7 @@ ApplicationWindow {
                     // Page header micro-strip
                     Rectangle {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 22
+                        Layout.preferredHeight: 26
                         visible: theme.leatherEnabled
                         color: theme.isPaperMode ? Qt.darker(theme.pageBg, 1.04) : Qt.rgba(0, 0, 0, 0.25)
 
@@ -974,24 +1037,26 @@ ApplicationWindow {
                                 font.family: theme.uiFontFamily
                                 font.letterSpacing: 0.7
                                 color: theme.pageMuted
-                                font.pixelSize: 9
+                                font.pixelSize: 10
                                 font.bold: true
                                 elide: Text.ElideRight
                             }
                             Rectangle {
                                 visible: backend.conflictCount > 0
-                                implicitWidth: conflictHdrLbl.implicitWidth + 10
-                                implicitHeight: 15
+                                implicitWidth: conflictHdrLbl.implicitWidth + 12
+                                implicitHeight: 22
                                 radius: 3
                                 color: theme.warning
+                                Accessible.role: Accessible.Button
+                                Accessible.name: qsTr("View %1 sync conflict").arg(backend.conflictCount)
 
                                 Text {
                                     id: conflictHdrLbl
                                     anchors.centerIn: parent
                                     text: qsTr("⚠ %1 CONFLICT").arg(backend.conflictCount)
                                     font.family: theme.uiFontFamily
-                                    color: "#1a140d"
-                                    font.pixelSize: 8
+                                    color: theme.warningForeground
+                                    font.pixelSize: 10
                                     font.bold: true
                                 }
 
@@ -1007,7 +1072,7 @@ ApplicationWindow {
                                 font.family: theme.uiFontFamily
                                 font.letterSpacing: 0.5
                                 color: theme.pageAccent
-                                font.pixelSize: 9
+                                font.pixelSize: 10
                                 font.bold: true
                             }
                         }
@@ -1051,16 +1116,32 @@ ApplicationWindow {
                                     return qsTr("Filtered: %1 (%2)").arg(parts.join(" · ")).arg(backend.entries.length);
                                 }
                                 color: theme.pageMuted
-                                font.pixelSize: 10
+                                font.pixelSize: 11
                                 font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
                                 elide: Text.ElideRight
                             }
-                            Text {
-                                text: qsTr("clear")
-                                color: theme.pageAccent
-                                font.pixelSize: 10
-                                font.bold: true
-                                font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
+                            Rectangle {
+                                id: clearFilterBtn
+                                Layout.preferredWidth: clearFilterLbl.implicitWidth + 8
+                                Layout.preferredHeight: 24
+                                radius: theme.leatherEnabled ? 2 : 4
+                                color: "transparent"
+                                border.width: clearFilterBtn.activeFocus ? 1.5 : 0
+                                border.color: theme.pageAccent
+                                activeFocusOnTab: true
+                                Accessible.role: Accessible.Button
+                                Accessible.name: qsTr("Clear filters")
+                                Keys.onReturnPressed: backend.clearAllFilters()
+                                Keys.onSpacePressed: backend.clearAllFilters()
+                                Text {
+                                    id: clearFilterLbl
+                                    anchors.centerIn: parent
+                                    text: qsTr("clear")
+                                    color: theme.pageAccent
+                                    font.pixelSize: 11
+                                    font.bold: true
+                                    font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
+                                }
                                 TapHandler { onTapped: backend.clearAllFilters() }
                             }
                         }
@@ -1235,150 +1316,205 @@ ApplicationWindow {
 
                         RowLayout {
                             anchors.fill: parent
-                            anchors.leftMargin: 12
-                            anchors.rightMargin: 12
+                            anchors.leftMargin: 10
+                            anchors.rightMargin: 10
                             spacing: 6
 
-                            // Date / Time chip
-                            Rectangle {
-                                Layout.preferredHeight: 25
-                                Layout.preferredWidth: dateChipText.implicitWidth + 12
-                                radius: theme.leatherEnabled ? 3 : Math.max(theme.radius, 7)
-                                color: theme.leatherEnabled ? Qt.rgba(0, 0, 0, 0.30) : theme.surfaceElevated
-                                border.width: theme.leatherEnabled ? 1 : 0
-                                border.color: theme.leatherEdge
+                            // Left group: metadata chips (shrink cleanly without clipping right-hand actions)
+                            RowLayout {
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                spacing: 5
+                                clip: true
 
-                                Text {
-                                    id: dateChipText
-                                    anchors.centerIn: parent
-                                    text: "📅 " + backend.selectedDateInput + " " + backend.selectedTimeInput
-                                    font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
-                                    color: theme.foreground
-                                    font.pixelSize: 10
+                                // Date / Time chip
+                                Rectangle {
+                                    id: dateChip
+                                    Layout.preferredHeight: 26
+                                    Layout.preferredWidth: dateChipText.implicitWidth + 12
+                                    Layout.minimumWidth: 74
+                                    Layout.maximumWidth: dateChipText.implicitWidth + 12
+                                    radius: theme.leatherEnabled ? 3 : Math.max(theme.radius, 7)
+                                    color: theme.leatherEnabled ? Qt.rgba(0, 0, 0, 0.30) : theme.surfaceElevated
+                                    border.width: dateChip.activeFocus ? 2 : (theme.leatherEnabled ? 1 : 0)
+                                    border.color: dateChip.activeFocus ? theme.accent : theme.leatherEdge
+                                    activeFocusOnTab: true
+                                    Accessible.role: Accessible.Button
+                                    Accessible.name: qsTr("Entry date and time: %1 %2").arg(backend.selectedDateInput).arg(backend.selectedTimeInput)
+                                    Keys.onReturnPressed: metadataDialog.open()
+                                    Keys.onSpacePressed: metadataDialog.open()
+
+                                    Text {
+                                        id: dateChipText
+                                        anchors.fill: parent
+                                        anchors.leftMargin: 6
+                                        anchors.rightMargin: 6
+                                        verticalAlignment: Text.AlignVCenter
+                                        text: "📅 " + backend.selectedDateInput + " " + backend.selectedTimeInput
+                                        font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
+                                        color: theme.foreground
+                                        font.pixelSize: 10
+                                        elide: Text.ElideRight
+                                    }
+                                    TapHandler { onTapped: metadataDialog.open() }
                                 }
-                                TapHandler { onTapped: metadataDialog.open() }
-                            }
 
-                            // Moon Phase chip
-                            Rectangle {
-                                Layout.preferredHeight: 25
-                                Layout.preferredWidth: moonChipText.implicitWidth + 12
-                                radius: theme.leatherEnabled ? 3 : Math.max(theme.radius, 7)
-                                color: theme.leatherEnabled ? Qt.rgba(0, 0, 0, 0.30) : theme.surfaceElevated
-                                border.width: theme.leatherEnabled ? 1 : 0
-                                border.color: theme.leatherEdge
+                                // Moon Phase chip
+                                Rectangle {
+                                    id: moonChip
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: 26
+                                    Layout.preferredWidth: Math.min(108, moonChipText.implicitWidth + 12)
+                                    Layout.minimumWidth: 32
+                                    Layout.maximumWidth: 108
+                                    radius: theme.leatherEnabled ? 3 : Math.max(theme.radius, 7)
+                                    color: theme.leatherEnabled ? Qt.rgba(0, 0, 0, 0.30) : theme.surfaceElevated
+                                    border.width: moonChip.activeFocus ? 2 : (theme.leatherEnabled ? 1 : 0)
+                                    border.color: moonChip.activeFocus ? theme.accent : theme.leatherEdge
+                                    activeFocusOnTab: true
+                                    Accessible.role: Accessible.Button
+                                    Accessible.name: qsTr("Moon phase: %1").arg(backend.selectedMoonPhase)
+                                    Keys.onReturnPressed: metadataDialog.open()
+                                    Keys.onSpacePressed: metadataDialog.open()
 
-                                Text {
-                                    id: moonChipText
-                                    anchors.centerIn: parent
-                                    text: backend.selectedMoonEmoji + " " + backend.selectedMoonPhase
-                                    font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
-                                    color: theme.foreground
-                                    font.pixelSize: 10
+                                    Text {
+                                        id: moonChipText
+                                        anchors.fill: parent
+                                        anchors.leftMargin: 6
+                                        anchors.rightMargin: 6
+                                        verticalAlignment: Text.AlignVCenter
+                                        text: backend.selectedMoonEmoji + " " + backend.selectedMoonPhase
+                                        font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
+                                        color: theme.foreground
+                                        font.pixelSize: 10
+                                        elide: Text.ElideRight
+                                    }
+                                    TapHandler { onTapped: metadataDialog.open() }
                                 }
-                                TapHandler { onTapped: metadataDialog.open() }
-                            }
 
-                            // Weather chip
-                            Rectangle {
-                                Layout.preferredHeight: 25
-                                Layout.preferredWidth: Math.min(118, weatherChipText.implicitWidth + 12)
-                                Layout.minimumWidth: 55
-                                Layout.maximumWidth: 118
-                                radius: theme.leatherEnabled ? 3 : Math.max(theme.radius, 7)
-                                color: theme.leatherEnabled ? Qt.rgba(0, 0, 0, 0.30) : theme.surfaceElevated
-                                border.width: theme.leatherEnabled ? 1 : 0
-                                border.color: theme.leatherEdge
-
-                                Text {
-                                    id: weatherChipText
-                                    anchors.fill: parent
-                                    anchors.leftMargin: 6
-                                    anchors.rightMargin: 6
-                                    verticalAlignment: Text.AlignVCenter
-                                    text: backend.selectedWeather !== "" ? backend.selectedWeather : qsTr("+ WX")
-                                    font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
-                                    color: backend.selectedWeather !== "" ? theme.foreground : theme.muted
-                                    font.pixelSize: 10
-                                    elide: Text.ElideRight
-                                }
-                                TapHandler {
-                                    onTapped: {
+                                // Weather chip
+                                Rectangle {
+                                    id: weatherChip
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: 26
+                                    Layout.preferredWidth: Math.min(112, weatherChipText.implicitWidth + 12)
+                                    Layout.minimumWidth: 32
+                                    Layout.maximumWidth: 112
+                                    radius: theme.leatherEnabled ? 3 : Math.max(theme.radius, 7)
+                                    color: theme.leatherEnabled ? Qt.rgba(0, 0, 0, 0.30) : theme.surfaceElevated
+                                    border.width: weatherChip.activeFocus ? 2 : (theme.leatherEnabled ? 1 : 0)
+                                    border.color: weatherChip.activeFocus ? theme.accent : theme.leatherEdge
+                                    activeFocusOnTab: true
+                                    Accessible.role: Accessible.Button
+                                    Accessible.name: backend.selectedWeather !== "" ? qsTr("Weather: %1").arg(backend.selectedWeather) : qsTr("Fetch weather")
+                                    Keys.onReturnPressed: {
                                         if (backend.selectedWeather === "")
                                             backend.fetchWeatherForEntry();
                                         else
                                             metadataDialog.open();
                                     }
-                                }
-                            }
+                                    Keys.onSpacePressed: {
+                                        if (backend.selectedWeather === "")
+                                            backend.fetchWeatherForEntry();
+                                        else
+                                            metadataDialog.open();
+                                    }
 
-                            // Location chip with quick favorites menu
-                            Rectangle {
-                                id: locChip
-                                Layout.fillWidth: true
-                                Layout.preferredWidth: Math.min(130, locChipText.implicitWidth + 12)
-                                Layout.minimumWidth: 55
-                                Layout.maximumWidth: 130
-                                Layout.preferredHeight: 25
-                                radius: theme.leatherEnabled ? 3 : Math.max(theme.radius, 7)
-                                color: theme.leatherEnabled ? Qt.rgba(0, 0, 0, 0.30) : theme.surfaceElevated
-                                border.width: theme.leatherEnabled ? 1 : 0
-                                border.color: theme.leatherEdge
-
-                                Text {
-                                    id: locChipText
-                                    anchors.fill: parent
-                                    anchors.leftMargin: 6
-                                    anchors.rightMargin: 6
-                                    verticalAlignment: Text.AlignVCenter
-                                    text: backend.selectedLocation !== "" ? ("📍 " + backend.selectedLocation) : qsTr("+ LOC")
-                                    font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
-                                    color: backend.selectedLocation !== "" ? theme.foreground : theme.muted
-                                    font.pixelSize: 10
-                                    elide: Text.ElideRight
-                                }
-                                TapHandler { onTapped: locationQuickMenu.popup(locChip, 0, locChip.height + 4) }
-
-                                UiMenu {
-                                    id: locationQuickMenu
-
-                                    Instantiator {
-                                        model: backend.favoriteLocations
-                                        delegate: UiMenuItem {
-                                            required property int index
-                                            required property var modelData
-                                            text: "★ " + modelData.label
-                                            onTriggered: backend.applyFavoriteLocation(index)
+                                    Text {
+                                        id: weatherChipText
+                                        anchors.fill: parent
+                                        anchors.leftMargin: 6
+                                        anchors.rightMargin: 6
+                                        verticalAlignment: Text.AlignVCenter
+                                        text: backend.selectedWeather !== "" ? backend.selectedWeather : qsTr("+ WX")
+                                        font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
+                                        color: backend.selectedWeather !== "" ? theme.foreground : theme.muted
+                                        font.pixelSize: 10
+                                        elide: Text.ElideRight
+                                    }
+                                    TapHandler {
+                                        onTapped: {
+                                            if (backend.selectedWeather === "")
+                                                backend.fetchWeatherForEntry();
+                                            else
+                                                metadataDialog.open();
                                         }
-                                        onObjectAdded: function(index, object) { locationQuickMenu.insertItem(index, object) }
-                                        onObjectRemoved: function(index, object) { locationQuickMenu.removeItem(object) }
-                                    }
-
-                                    MenuSeparator { visible: backend.favoriteLocations.length > 0 }
-
-                                    UiMenuItem {
-                                        text: qsTr("📍 Detect Current Location")
-                                        onTriggered: backend.detectLocationForEntry()
-                                    }
-                                    UiMenuItem {
-                                        text: qsTr("★ Save Current as Favorite")
-                                        enabled: backend.selectedLocation !== ""
-                                        onTriggered: backend.addFavoriteLocation(
-                                            backend.selectedLocation, backend.selectedLatitude, backend.selectedLongitude)
-                                    }
-                                    UiMenuItem {
-                                        text: qsTr("✎ Edit / Search Location...")
-                                        onTriggered: metadataDialog.open()
                                     }
                                 }
-                            }
 
-                            Item { Layout.fillWidth: true }
+                                // Location chip with quick favorites menu
+                                Rectangle {
+                                    id: locChip
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: Math.min(118, locChipText.implicitWidth + 12)
+                                    Layout.minimumWidth: 32
+                                    Layout.maximumWidth: 118
+                                    Layout.preferredHeight: 26
+                                    radius: theme.leatherEnabled ? 3 : Math.max(theme.radius, 7)
+                                    color: theme.leatherEnabled ? Qt.rgba(0, 0, 0, 0.30) : theme.surfaceElevated
+                                    border.width: locChip.activeFocus ? 2 : (theme.leatherEnabled ? 1 : 0)
+                                    border.color: locChip.activeFocus ? theme.accent : theme.leatherEdge
+                                    activeFocusOnTab: true
+                                    Accessible.role: Accessible.Button
+                                    Accessible.name: backend.selectedLocation !== "" ? qsTr("Location: %1").arg(backend.selectedLocation) : qsTr("Set location")
+                                    Keys.onReturnPressed: locationQuickMenu.popup(locChip, 0, locChip.height + 4)
+                                    Keys.onSpacePressed: locationQuickMenu.popup(locChip, 0, locChip.height + 4)
+
+                                    Text {
+                                        id: locChipText
+                                        anchors.fill: parent
+                                        anchors.leftMargin: 6
+                                        anchors.rightMargin: 6
+                                        verticalAlignment: Text.AlignVCenter
+                                        text: backend.selectedLocation !== "" ? ("📍 " + backend.selectedLocation) : qsTr("+ LOC")
+                                        font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
+                                        color: backend.selectedLocation !== "" ? theme.foreground : theme.muted
+                                        font.pixelSize: 10
+                                        elide: Text.ElideRight
+                                    }
+                                    TapHandler { onTapped: locationQuickMenu.popup(locChip, 0, locChip.height + 4) }
+
+                                    UiMenu {
+                                        id: locationQuickMenu
+
+                                        Instantiator {
+                                            model: backend.favoriteLocations
+                                            delegate: UiMenuItem {
+                                                required property int index
+                                                required property var modelData
+                                                text: "★ " + modelData.label
+                                                onTriggered: backend.applyFavoriteLocation(index)
+                                            }
+                                            onObjectAdded: function(index, object) { locationQuickMenu.insertItem(index, object) }
+                                            onObjectRemoved: function(index, object) { locationQuickMenu.removeItem(object) }
+                                        }
+
+                                        MenuSeparator { visible: backend.favoriteLocations.length > 0 }
+
+                                        UiMenuItem {
+                                            text: qsTr("📍 Detect Current Location")
+                                            onTriggered: backend.detectLocationForEntry()
+                                        }
+                                        UiMenuItem {
+                                            text: qsTr("★ Save Current as Favorite")
+                                            enabled: backend.selectedLocation !== ""
+                                            onTriggered: backend.addFavoriteLocation(
+                                                backend.selectedLocation, backend.selectedLatitude, backend.selectedLongitude)
+                                        }
+                                        UiMenuItem {
+                                            text: qsTr("✎ Edit / Search Location...")
+                                            onTriggered: metadataDialog.open()
+                                        }
+                                    }
+                                }
+
+                                Item { Layout.fillWidth: true }
+                            }
 
                             // View Mode Switcher (PipMark-style stepped tabs)
                             Rectangle {
-                                Layout.preferredWidth: modeRow.implicitWidth + 4
-                                Layout.preferredHeight: 26
+                                Layout.preferredWidth: modeRow.implicitWidth + 6
+                                Layout.preferredHeight: 28
                                 radius: theme.leatherEnabled ? 3 : Math.max(theme.radius, 8)
                                 color: theme.leatherEnabled ? Qt.rgba(0, 0, 0, 0.30) : theme.surfaceElevated
                                 border.width: theme.leatherEnabled ? 1 : 0
@@ -1395,55 +1531,94 @@ ApplicationWindow {
                                             { id: "preview", label: theme.leatherEnabled ? qsTr("VIEW") : qsTr("Preview") }
                                         ]
                                         delegate: Rectangle {
-                                            width: modeLbl.implicitWidth + 12
-                                            height: 22
+                                            id: modeBtn
+                                            required property var modelData
+                                            width: modeLbl.implicitWidth + 14
+                                            height: 24
                                             radius: theme.leatherEnabled ? 2 : Math.max(theme.radius, 6)
                                             color: win.viewMode === modelData.id ? theme.accent : "transparent"
+                                            border.width: modeBtn.activeFocus ? 1.5 : 0
+                                            border.color: theme.accent
+                                            activeFocusOnTab: true
+                                            Accessible.role: Accessible.Button
+                                            Accessible.name: qsTr("%1 mode").arg(modelData.label)
+                                            Keys.onReturnPressed: win.viewMode = modelData.id
+                                            Keys.onSpacePressed: win.viewMode = modelData.id
 
                                             Text {
                                                 id: modeLbl
                                                 anchors.centerIn: parent
-                                                text: modelData.label
+                                                text: modeBtn.modelData.label
                                                 font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
                                                 font.letterSpacing: theme.leatherEnabled ? 0.6 : 0
-                                                color: win.viewMode === modelData.id ? theme.accentForeground : theme.foreground
-                                                font.pixelSize: 10
-                                                font.bold: win.viewMode === modelData.id
+                                                color: win.viewMode === modeBtn.modelData.id ? theme.accentForeground : theme.foreground
+                                                font.pixelSize: 11
+                                                font.bold: win.viewMode === modeBtn.modelData.id
                                             }
-                                            TapHandler { onTapped: win.viewMode = modelData.id }
+                                            TapHandler { onTapped: win.viewMode = modeBtn.modelData.id }
                                         }
                                     }
                                 }
                             }
 
                             Rectangle {
-                                width: 26
-                                height: 26
+                                id: attachImgBtn
+                                Layout.preferredWidth: 28
+                                Layout.preferredHeight: 28
                                 radius: Math.max(theme.radius, 7)
-                                color: theme.surfaceElevated
-                                Text { anchors.centerIn: parent; text: "🖼"; font.pixelSize: 12 }
+                                color: attachImgHover.hovered ? Qt.lighter(theme.surfaceElevated, 1.15) : theme.surfaceElevated
+                                border.width: attachImgBtn.activeFocus ? 2 : 0
+                                border.color: theme.accent
+                                activeFocusOnTab: true
+                                Accessible.role: Accessible.Button
+                                Accessible.name: qsTr("Attach image")
+                                Keys.onReturnPressed: backend.attachImageDialog()
+                                Keys.onSpacePressed: backend.attachImageDialog()
+                                HoverHandler { id: attachImgHover }
+                                ToolTip.visible: attachImgHover.hovered
+                                ToolTip.text: qsTr("Attach Image")
+                                Text { anchors.centerIn: parent; text: "🖼"; font.pixelSize: 13 }
                                 TapHandler { onTapped: backend.attachImageDialog() }
                             }
 
                             Rectangle {
-                                width: 26
-                                height: 26
+                                id: attachPdfBtn
+                                Layout.preferredWidth: 28
+                                Layout.preferredHeight: 28
                                 radius: Math.max(theme.radius, 7)
-                                color: theme.surfaceElevated
-                                Text { anchors.centerIn: parent; text: "📎"; font.pixelSize: 12 }
+                                color: attachPdfHover.hovered ? Qt.lighter(theme.surfaceElevated, 1.15) : theme.surfaceElevated
+                                border.width: attachPdfBtn.activeFocus ? 2 : 0
+                                border.color: theme.accent
+                                activeFocusOnTab: true
+                                Accessible.role: Accessible.Button
+                                Accessible.name: qsTr("Attach PDF")
+                                Keys.onReturnPressed: backend.attachPdfDialog()
+                                Keys.onSpacePressed: backend.attachPdfDialog()
+                                HoverHandler { id: attachPdfHover }
+                                ToolTip.visible: attachPdfHover.hovered
+                                ToolTip.text: qsTr("Attach PDF")
+                                Text { anchors.centerIn: parent; text: "📎"; font.pixelSize: 13 }
                                 TapHandler { onTapped: backend.attachPdfDialog() }
                             }
 
                             Rectangle {
-                                width: 26
-                                height: 26
+                                id: deleteEntryBtn
+                                Layout.preferredWidth: 28
+                                Layout.preferredHeight: 28
                                 radius: Math.max(theme.radius, 7)
-                                color: deleteBtnHover.hovered ? "#d85a4e" : theme.surfaceElevated
+                                color: deleteBtnHover.hovered ? theme.danger : theme.surfaceElevated
+                                border.width: deleteEntryBtn.activeFocus ? 2 : 0
+                                border.color: theme.accent
+                                activeFocusOnTab: true
+                                Accessible.role: Accessible.Button
+                                Accessible.name: qsTr("Delete entry")
+                                Keys.onReturnPressed: deleteConfirmDialog.openForCurrent()
+                                Keys.onSpacePressed: deleteConfirmDialog.openForCurrent()
                                 Text {
                                     anchors.centerIn: parent
                                     text: "🗑"
-                                    color: deleteBtnHover.hovered ? "white" : theme.foreground
-                                    font.pixelSize: 11
+                                    color: deleteBtnHover.hovered ? theme.dangerForeground : theme.foreground
+                                    font.pixelSize: 12
                                 }
                                 HoverHandler { id: deleteBtnHover }
                                 ToolTip.visible: deleteBtnHover.hovered
@@ -1500,7 +1675,7 @@ ApplicationWindow {
                                 model: backend.selectedTags
                                 delegate: Rectangle {
                                     width: tagRow.implicitWidth + 14
-                                    height: 22
+                                    height: 24
                                     radius: theme.leatherEnabled ? 4 : Math.max(theme.radius, 7)
                                     color: theme.pageSurface
                                     border.width: 1
@@ -1509,17 +1684,28 @@ ApplicationWindow {
                                     RowLayout {
                                         id: tagRow
                                         anchors.centerIn: parent
-                                        spacing: 6
+                                        spacing: 4
                                         Text {
                                             text: "#" + modelData
                                             font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
                                             color: theme.pageAccent
-                                            font.pixelSize: 10
-                                        }
-                                        Text {
-                                            text: "×"
-                                            color: theme.pageMuted
                                             font.pixelSize: 11
+                                        }
+                                        Rectangle {
+                                            Layout.preferredWidth: 20
+                                            Layout.preferredHeight: 22
+                                            color: "transparent"
+                                            Accessible.role: Accessible.Button
+                                            Accessible.name: qsTr("Remove tag %1").arg(modelData)
+                                            ToolTip.visible: rmTagHover.hovered
+                                            ToolTip.text: qsTr("Remove tag")
+                                            HoverHandler { id: rmTagHover }
+                                            Text {
+                                                anchors.centerIn: parent
+                                                text: "×"
+                                                color: rmTagHover.hovered ? theme.danger : theme.pageMuted
+                                                font.pixelSize: 12
+                                            }
                                             TapHandler { onTapped: backend.removeTag(modelData) }
                                         }
                                     }
@@ -1527,12 +1713,12 @@ ApplicationWindow {
                             }
 
                             Rectangle {
-                                width: 92
-                                height: 22
+                                width: 96
+                                height: 24
                                 radius: theme.leatherEnabled ? 4 : Math.max(theme.radius, 7)
                                 color: "transparent"
-                                border.color: theme.pageBorder
-                                border.width: 1
+                                border.color: newTagField.activeFocus ? theme.pageAccent : theme.pageBorder
+                                border.width: newTagField.activeFocus ? 1.5 : 1
 
                                 TextInput {
                                     id: newTagField
@@ -1541,10 +1727,11 @@ ApplicationWindow {
                                     anchors.rightMargin: 8
                                     verticalAlignment: TextInput.AlignVCenter
                                     font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
-                                    font.pixelSize: 10
+                                    font.pixelSize: 11
                                     color: theme.pageInk
                                     selectionColor: theme.accent
                                     selectedTextColor: theme.accentForeground
+                                    Accessible.name: qsTr("Add tag")
                                     clip: true
                                     onAccepted: {
                                         backend.addTag(text);
@@ -1559,7 +1746,7 @@ ApplicationWindow {
                                     text: qsTr("+ tag")
                                     font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
                                     color: theme.pageMuted
-                                    font.pixelSize: 10
+                                    font.pixelSize: 11
                                     visible: newTagField.text === ""
                                 }
                             }
@@ -1586,8 +1773,8 @@ ApplicationWindow {
                                         radius: assetTile.modelData.isPdf ? (theme.leatherEnabled ? 4 : Math.max(theme.radius, 8)) : 3
                                         color: assetTile.modelData.isPdf
                                                ? theme.pageSurface
-                                               : (theme.isPaperMode ? "#faf4e8" : theme.surfaceElevated)
-                                        border.color: assetMouse.containsMouse ? theme.accent : (theme.isPaperMode ? "#c7b796" : theme.pageBorder)
+                                               : theme.pageCardBg
+                                        border.color: assetMouse.containsMouse ? theme.accent : theme.pageCardBorder
                                         border.width: assetTile.modelData.isPdf ? 1 : 2
                                         clip: true
 
@@ -1611,7 +1798,7 @@ ApplicationWindow {
                                                 text: "📄 " + assetTile.modelData.fileName
                                                 font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
                                                 color: theme.pageInk
-                                                font.pixelSize: 10
+                                                font.pixelSize: 11
                                             }
                                         }
 
@@ -1624,37 +1811,51 @@ ApplicationWindow {
                                         }
                                     }
 
-                                    // Red circle with white X delete button (top-right corner)
-                                    Rectangle {
-                                        id: deleteAssetBadge
-                                        width: 18
-                                        height: 18
-                                        radius: 9
+                                    // Red circle with white X delete button (24x24 AA hit target)
+                                    Item {
+                                        id: deleteAssetHitArea
+                                        width: 24
+                                        height: 24
                                         anchors.top: parent.top
                                         anchors.right: parent.right
-                                        anchors.topMargin: -6
-                                        anchors.rightMargin: -6
-                                        color: delAssetMouse.containsMouse ? "#b82d2d" : "#dc3545"
-                                        border.width: 1.5
-                                        border.color: "#ffffff"
+                                        anchors.topMargin: -9
+                                        anchors.rightMargin: -9
                                         z: 5
+                                        activeFocusOnTab: true
+                                        Accessible.role: Accessible.Button
+                                        Accessible.name: assetTile.modelData.isPdf
+                                                         ? qsTr("Delete attachment %1").arg(assetTile.modelData.fileName)
+                                                         : qsTr("Delete image %1").arg(assetTile.modelData.fileName)
+                                        Keys.onReturnPressed: deleteAssetConfirmDialog.openForAsset(assetTile.modelData)
+                                        Keys.onSpacePressed: deleteAssetConfirmDialog.openForAsset(assetTile.modelData)
 
-                                        // Crisp centered X drawn with two thin rotated bars
                                         Rectangle {
+                                            id: deleteAssetBadge
+                                            width: 18
+                                            height: 18
+                                            radius: 9
                                             anchors.centerIn: parent
-                                            width: 8
-                                            height: 1.8
-                                            radius: 0.9
-                                            color: "#ffffff"
-                                            rotation: 45
-                                        }
-                                        Rectangle {
-                                            anchors.centerIn: parent
-                                            width: 8
-                                            height: 1.8
-                                            radius: 0.9
-                                            color: "#ffffff"
-                                            rotation: -45
+                                            color: delAssetMouse.containsMouse ? theme.dangerHover : theme.danger
+                                            border.width: deleteAssetHitArea.activeFocus ? 2 : 1.5
+                                            border.color: deleteAssetHitArea.activeFocus ? theme.accent : theme.badgeRing
+
+                                            // Crisp centered X drawn with two thin rotated bars
+                                            Rectangle {
+                                                anchors.centerIn: parent
+                                                width: 8
+                                                height: 1.8
+                                                radius: 0.9
+                                                color: theme.dangerForeground
+                                                rotation: 45
+                                            }
+                                            Rectangle {
+                                                anchors.centerIn: parent
+                                                width: 8
+                                                height: 1.8
+                                                radius: 0.9
+                                                color: theme.dangerForeground
+                                                rotation: -45
+                                            }
                                         }
 
                                         ToolTip.visible: delAssetMouse.containsMouse
@@ -1687,7 +1888,7 @@ ApplicationWindow {
                         Layout.fillWidth: true
                         Layout.preferredHeight: extSyncRow.implicitHeight + 12
                         visible: backend.externalUpdateAvailable
-                        color: theme.isPaperMode ? "#efe2be" : Qt.rgba(0.90, 0.66, 0.24, 0.16)
+                        color: theme.warningBg
                         border.width: 1
                         border.color: theme.warning
 
@@ -1708,17 +1909,17 @@ ApplicationWindow {
                             }
 
                             UiButton {
-                                implicitHeight: 24
+                                implicitHeight: 26
                                 text: qsTr("Reload Disk")
                                 highlighted: true
-                                font.pixelSize: 10
+                                font.pixelSize: 11
                                 onClicked: backend.reloadCurrentEntryFromDisk()
                             }
 
                             UiButton {
-                                implicitHeight: 24
+                                implicitHeight: 26
                                 text: qsTr("Keep Mine")
-                                font.pixelSize: 10
+                                font.pixelSize: 11
                                 onClicked: backend.dismissExternalUpdate()
                             }
                         }
@@ -1729,7 +1930,7 @@ ApplicationWindow {
                         Layout.fillWidth: true
                         Layout.preferredHeight: conflictRow.implicitHeight + 12
                         visible: backend.selectedIsConflict
-                        color: theme.isPaperMode ? "#f3e1c2" : Qt.rgba(0.90, 0.66, 0.24, 0.16)
+                        color: theme.warningBg
                         border.width: 1
                         border.color: theme.warning
 
@@ -1753,17 +1954,17 @@ ApplicationWindow {
                             }
 
                             UiButton {
-                                implicitHeight: 24
+                                implicitHeight: 26
                                 text: qsTr("Keep as New Entry")
                                 highlighted: true
-                                font.pixelSize: 10
+                                font.pixelSize: 11
                                 onClicked: backend.keepConflictAsNewEntry()
                             }
 
                             UiButton {
-                                implicitHeight: 24
+                                implicitHeight: 26
                                 text: qsTr("Discard...")
-                                font.pixelSize: 10
+                                font.pixelSize: 11
                                 onClicked: deleteConfirmDialog.openForCurrent()
                             }
                         }
@@ -1944,7 +2145,7 @@ ApplicationWindow {
                                     // Compact inline rich-text toolbar for editing directly inside the View pane
                                     Rectangle {
                                         Layout.fillWidth: true
-                                        Layout.preferredHeight: 30
+                                        Layout.preferredHeight: 34
                                         visible: win.viewMode === "preview"
                                         color: theme.pageSurface
                                         border.width: 0
@@ -1971,17 +2172,28 @@ ApplicationWindow {
                                                     id: viewFmtBtn
                                                     required property var modelData
                                                     Layout.preferredWidth: 26
-                                                    Layout.preferredHeight: 22
+                                                    Layout.preferredHeight: 24
                                                     radius: theme.leatherEnabled ? 3 : 6
                                                     color: viewFmtHover.hovered ? theme.accent : "transparent"
-                                                    border.width: 1
-                                                    border.color: viewFmtHover.hovered ? theme.accent : theme.pageBorder
+                                                    border.width: viewFmtBtn.activeFocus ? 2 : 1
+                                                    border.color: (viewFmtHover.hovered || viewFmtBtn.activeFocus) ? theme.accent : theme.pageBorder
+                                                    activeFocusOnTab: true
+                                                    Accessible.role: Accessible.Button
+                                                    Accessible.name: viewFmtBtn.modelData.tip
+                                                    Keys.onReturnPressed: {
+                                                        backend.applyRichTextFormat(previewArea.textDocument, previewArea.selectionStart, previewArea.selectionEnd, viewFmtBtn.modelData.id);
+                                                        previewArea.forceActiveFocus();
+                                                    }
+                                                    Keys.onSpacePressed: {
+                                                        backend.applyRichTextFormat(previewArea.textDocument, previewArea.selectionStart, previewArea.selectionEnd, viewFmtBtn.modelData.id);
+                                                        previewArea.forceActiveFocus();
+                                                    }
 
                                                     Text {
                                                         anchors.centerIn: parent
                                                         text: viewFmtBtn.modelData.label
                                                         font.family: theme.uiFontFamily
-                                                        font.pixelSize: 10
+                                                        font.pixelSize: 11
                                                         font.bold: viewFmtBtn.modelData.bold
                                                         font.italic: viewFmtBtn.modelData.italic
                                                         font.underline: viewFmtBtn.modelData.under
@@ -2010,7 +2222,7 @@ ApplicationWindow {
                                                 text: qsTr("Editable view")
                                                 font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
                                                 color: theme.pageMuted
-                                                font.pixelSize: 9
+                                                font.pixelSize: 10
                                             }
                                         }
 
@@ -2159,7 +2371,7 @@ ApplicationWindow {
                     // Bottom Status Bar (PipMark telemetry footer)
                     Rectangle {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 28
+                        Layout.preferredHeight: 32
                         color: theme.leatherEnabled ? theme.leatherPocket : theme.surface
                         border.width: theme.leatherEnabled ? 1 : 0
                         border.color: theme.leatherEdge
@@ -2177,7 +2389,7 @@ ApplicationWindow {
                                 font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
                                 font.letterSpacing: theme.leatherEnabled ? 0.5 : 0
                                 color: theme.muted
-                                font.pixelSize: 10
+                                font.pixelSize: 11
                             }
 
                             Text {
@@ -2187,18 +2399,24 @@ ApplicationWindow {
                                 font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
                                 font.letterSpacing: theme.leatherEnabled ? 0.5 : 0
                                 color: backend.dirty ? theme.accent : theme.muted
-                                font.pixelSize: 10
+                                font.pixelSize: 11
                                 font.bold: backend.dirty
                             }
 
                             Rectangle {
-                                implicitWidth: proofText.implicitWidth + 12
-                                implicitHeight: 19
+                                id: proofPill
+                                implicitWidth: proofText.implicitWidth + 14
+                                implicitHeight: 24
                                 radius: theme.leatherEnabled ? 3 : Math.max(theme.radius, 6)
                                 color: theme.leatherEnabled ? Qt.rgba(0, 0, 0, 0.30) : theme.surfaceElevated
-                                border.width: theme.leatherEnabled ? 1 : 0
-                                border.color: (backend.spellIssueCount + backend.grammarIssueCount) > 0
+                                border.width: proofPill.activeFocus ? 1.5 : (theme.leatherEnabled ? 1 : 0)
+                                border.color: (proofPill.activeFocus || (backend.spellIssueCount + backend.grammarIssueCount) > 0)
                                               ? theme.accent : theme.leatherEdge
+                                activeFocusOnTab: true
+                                Accessible.role: Accessible.Button
+                                Accessible.name: qsTr("Open proofread report")
+                                Keys.onReturnPressed: proofreadDialog.open()
+                                Keys.onSpacePressed: proofreadDialog.open()
 
                                 Text {
                                     id: proofText
@@ -2216,7 +2434,7 @@ ApplicationWindow {
                                     font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
                                     color: (backend.spellIssueCount + backend.grammarIssueCount) > 0
                                            ? theme.accent : theme.muted
-                                    font.pixelSize: 10
+                                    font.pixelSize: 11
                                 }
                                 TapHandler { onTapped: proofreadDialog.open() }
                             }
@@ -2226,8 +2444,8 @@ ApplicationWindow {
                                 spacing: 6
 
                                 BusyIndicator {
-                                    Layout.preferredWidth: 14
-                                    Layout.preferredHeight: 14
+                                    Layout.preferredWidth: 16
+                                    Layout.preferredHeight: 16
                                     running: backend.importExportBusy
                                 }
 
@@ -2235,7 +2453,7 @@ ApplicationWindow {
                                     text: backend.importExportStatusText !== "" ? backend.importExportStatusText : qsTr("Working...")
                                     font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
                                     color: theme.accent
-                                    font.pixelSize: 10
+                                    font.pixelSize: 11
                                     font.bold: true
                                 }
                             }
@@ -2245,19 +2463,25 @@ ApplicationWindow {
                                 text: backend.importExportBusy ? "" : backend.statusMessage
                                 font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
                                 color: theme.muted
-                                font.pixelSize: 10
+                                font.pixelSize: 11
                                 elide: Text.ElideMiddle
                             }
 
                             // Field Folio quick toggles (PipMark-style footer pills)
                             Rectangle {
+                                id: pageModePill
                                 visible: theme.leatherEnabled
-                                implicitWidth: pageModeLbl.implicitWidth + 12
-                                implicitHeight: 19
+                                implicitWidth: pageModeLbl.implicitWidth + 14
+                                implicitHeight: 24
                                 radius: 3
                                 color: pageModeHover.hovered ? theme.accent : Qt.rgba(0, 0, 0, 0.30)
-                                border.width: 1
-                                border.color: theme.isPaperMode ? theme.brass : theme.accent
+                                border.width: pageModePill.activeFocus ? 2 : 1
+                                border.color: (pageModePill.activeFocus || !theme.isPaperMode) ? theme.accent : theme.brass
+                                activeFocusOnTab: true
+                                Accessible.role: Accessible.Button
+                                Accessible.name: qsTr("Toggle slate or paper page mode")
+                                Keys.onReturnPressed: backend.setPageMode(theme.isPaperMode ? "slate" : "paper")
+                                Keys.onSpacePressed: backend.setPageMode(theme.isPaperMode ? "slate" : "paper")
 
                                 HoverHandler { id: pageModeHover }
                                 Text {
@@ -2267,20 +2491,26 @@ ApplicationWindow {
                                     font.family: theme.uiFontFamily
                                     font.letterSpacing: 0.5
                                     color: pageModeHover.hovered ? theme.accentForeground : (theme.isPaperMode ? theme.brassHighlight : theme.accent)
-                                    font.pixelSize: 9
+                                    font.pixelSize: 10
                                     font.bold: true
                                 }
                                 TapHandler { onTapped: backend.setPageMode(theme.isPaperMode ? "slate" : "paper") }
                             }
 
                             Rectangle {
+                                id: crtPill
                                 visible: theme.leatherEnabled && !theme.isPaperMode
-                                implicitWidth: crtLbl.implicitWidth + 10
-                                implicitHeight: 19
+                                implicitWidth: crtLbl.implicitWidth + 12
+                                implicitHeight: 24
                                 radius: 3
                                 color: crtHover.hovered ? theme.accent : Qt.rgba(0, 0, 0, 0.30)
-                                border.width: 1
-                                border.color: theme.scanlinesEnabled ? theme.accent : theme.leatherEdge
+                                border.width: crtPill.activeFocus ? 2 : 1
+                                border.color: (crtPill.activeFocus || theme.scanlinesEnabled) ? theme.accent : theme.leatherEdge
+                                activeFocusOnTab: true
+                                Accessible.role: Accessible.Button
+                                Accessible.name: qsTr("Toggle CRT scanlines")
+                                Keys.onReturnPressed: backend.setScanlinesEnabled(!theme.scanlinesEnabled)
+                                Keys.onSpacePressed: backend.setScanlinesEnabled(!theme.scanlinesEnabled)
 
                                 HoverHandler { id: crtHover }
                                 Text {
@@ -2290,20 +2520,26 @@ ApplicationWindow {
                                     font.family: theme.uiFontFamily
                                     font.letterSpacing: 0.5
                                     color: crtHover.hovered ? theme.accentForeground : (theme.scanlinesEnabled ? theme.accent : theme.muted)
-                                    font.pixelSize: 9
+                                    font.pixelSize: 10
                                     font.bold: true
                                 }
                                 TapHandler { onTapped: backend.setScanlinesEnabled(!theme.scanlinesEnabled) }
                             }
 
                             Rectangle {
+                                id: spinePill
                                 visible: theme.leatherEnabled && !theme.isHolotape
-                                implicitWidth: spineLbl.implicitWidth + 10
-                                implicitHeight: 19
+                                implicitWidth: spineLbl.implicitWidth + 12
+                                implicitHeight: 24
                                 radius: 3
                                 color: spineHover.hovered ? theme.accent : Qt.rgba(0, 0, 0, 0.30)
-                                border.width: 1
-                                border.color: theme.leatherEdge
+                                border.width: spinePill.activeFocus ? 2 : 1
+                                border.color: spinePill.activeFocus ? theme.accent : theme.leatherEdge
+                                activeFocusOnTab: true
+                                Accessible.role: Accessible.Button
+                                Accessible.name: qsTr("Toggle spine binding style")
+                                Keys.onReturnPressed: backend.setSpineStyle(theme.spineStyle === "rings" ? "bands" : "rings")
+                                Keys.onSpacePressed: backend.setSpineStyle(theme.spineStyle === "rings" ? "bands" : "rings")
 
                                 HoverHandler { id: spineHover }
                                 Text {
@@ -2313,7 +2549,7 @@ ApplicationWindow {
                                     font.family: theme.uiFontFamily
                                     font.letterSpacing: 0.5
                                     color: spineHover.hovered ? theme.accentForeground : theme.brassHighlight
-                                    font.pixelSize: 9
+                                    font.pixelSize: 10
                                     font.bold: true
                                 }
                                 TapHandler { onTapped: backend.setSpineStyle(theme.spineStyle === "rings" ? "bands" : "rings") }
@@ -2322,7 +2558,7 @@ ApplicationWindow {
                             Rectangle {
                                 visible: theme.isHolotape
                                 implicitWidth: deckLbl.implicitWidth + 10
-                                implicitHeight: 19
+                                implicitHeight: 22
                                 radius: 3
                                 color: Qt.rgba(0, 0, 0, 0.35)
                                 border.width: 1
@@ -2335,7 +2571,7 @@ ApplicationWindow {
                                     font.family: theme.uiFontFamily
                                     font.letterSpacing: 0.5
                                     color: backend.journaledToday ? theme.success : theme.accent
-                                    font.pixelSize: 9
+                                    font.pixelSize: 10
                                     font.bold: true
                                 }
                             }
@@ -2345,7 +2581,7 @@ ApplicationWindow {
                                 text: backend.selectedId
                                 font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
                                 color: theme.muted
-                                font.pixelSize: 9
+                                font.pixelSize: 10
                             }
                         }
                     }
@@ -2550,13 +2786,13 @@ ApplicationWindow {
                         Layout.preferredWidth: confirmDelLbl.implicitWidth + 24
                         Layout.preferredHeight: 30
                         radius: Math.max(theme.radius, 8)
-                        color: confirmDelHover.hovered ? "#c0483d" : "#d85a4e"
+                        color: confirmDelHover.hovered ? theme.dangerHover : theme.danger
 
                         Text {
                             id: confirmDelLbl
                             anchors.centerIn: parent
                             text: qsTr("Delete")
-                            color: "white"
+                            color: theme.dangerForeground
                             font.pixelSize: 12
                             font.bold: true
                         }
@@ -2683,13 +2919,13 @@ ApplicationWindow {
                         Layout.preferredWidth: confirmDelAssetLbl.implicitWidth + 24
                         Layout.preferredHeight: 30
                         radius: theme.leatherEnabled ? 4 : Math.max(theme.radius, 8)
-                        color: confirmDelAssetHover.hovered ? "#b82d2d" : "#dc3545"
+                        color: confirmDelAssetHover.hovered ? theme.dangerHover : theme.danger
 
                         Text {
                             id: confirmDelAssetLbl
                             anchors.centerIn: parent
                             text: qsTr("Delete")
-                            color: "white"
+                            color: theme.dangerForeground
                             font.pixelSize: 12
                             font.bold: true
                         }

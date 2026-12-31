@@ -283,11 +283,11 @@ Dialog {
 
                 UiButton {
                     flat: true
-                    implicitHeight: 24
-                    leftPadding: 6
-                    rightPadding: 6
+                    implicitHeight: 26
+                    leftPadding: 8
+                    rightPadding: 8
                     text: qsTr("Reset")
-                    font.pixelSize: 10
+                    font.pixelSize: 11
                     enabled: Math.abs(backend.scrollSpeed - 2.5) > 0.01
                     onClicked: backend.scrollSpeed = 2.5
                 }
@@ -395,17 +395,17 @@ Dialog {
                           ? qsTr("Fallback location (used offline): %1").arg(backend.defaultLocation)
                           : qsTr("Pinned default location: %1").arg(backend.defaultLocation)
                     color: theme.muted
-                    font.pixelSize: 10
+                    font.pixelSize: 11
                     wrapMode: Text.Wrap
                 }
 
                 UiButton {
                     flat: true
-                    implicitHeight: 24
+                    implicitHeight: 26
                     leftPadding: 8
                     rightPadding: 8
                     text: qsTr("Clear")
-                    font.pixelSize: 10
+                    font.pixelSize: 11
                     onClicked: backend.clearDefaultLocation()
                 }
             }
@@ -659,7 +659,7 @@ Dialog {
                         Layout.fillWidth: true
                         text: qsTr("1. Install and start Syncthing on each workstation:")
                         color: theme.muted
-                        font.pixelSize: 10
+                        font.pixelSize: 11
                         wrapMode: Text.Wrap
                     }
 
@@ -686,14 +686,14 @@ Dialog {
                                 text: "sudo pacman -S syncthing\nsystemctl --user enable --now syncthing"
                                 color: theme.foreground
                                 font.family: theme.uiFontFamily
-                                font.pixelSize: 10
+                                font.pixelSize: 11
                                 wrapMode: TextEdit.NoWrap
                             }
 
                             UiButton {
-                                implicitHeight: 24
+                                implicitHeight: 26
                                 text: qsTr("Copy")
-                                font.pixelSize: 10
+                                font.pixelSize: 11
                                 onClicked: backend.copyToClipboard(syncthingCmdText.text)
                             }
                         }
@@ -703,7 +703,7 @@ Dialog {
                         Layout.fillWidth: true
                         text: qsTr("2. Open the Syncthing web UI at http://127.0.0.1:8384 (or add a remote device ID to link your other workstation).")
                         color: theme.muted
-                        font.pixelSize: 10
+                        font.pixelSize: 11
                         wrapMode: Text.Wrap
                     }
 
@@ -711,7 +711,7 @@ Dialog {
                         Layout.fillWidth: true
                         text: qsTr("3. Share your VaultLog folder across both devices:\n    %1").arg(backend.dataRoot)
                         color: theme.muted
-                        font.pixelSize: 10
+                        font.pixelSize: 11
                         wrapMode: Text.WrapAnywhere
                     }
 
@@ -719,7 +719,7 @@ Dialog {
                         Layout.fillWidth: true
                         text: qsTr("4. Click \"Create .stignore\" above so temporary export files and OS metadata are ignored. VaultLog auto-reloads incoming edits and flags any .sync-conflict-* copies.")
                         color: theme.muted
-                        font.pixelSize: 10
+                        font.pixelSize: 11
                         wrapMode: Text.Wrap
                     }
                 }
@@ -730,7 +730,7 @@ Dialog {
                 visible: !setupGuideToggle.expanded
                 text: qsTr("Share your primary journal folder between workstations with Syncthing. VaultLog auto-reloads incoming changes and preserves unsaved edits.")
                 color: theme.muted
-                font.pixelSize: 10
+                font.pixelSize: 11
                 wrapMode: Text.Wrap
             }
 

@@ -116,14 +116,14 @@ Dialog {
                             width: kindLbl.implicitWidth + 10
                             height: 19
                             radius: Math.max(theme.radius, 6)
-                            color: issueCard.modelData.kind === "spell" ? "#d85a4e" : "#cca46d"
+                            color: issueCard.modelData.kind === "spell" ? theme.danger : theme.warning
 
                             Text {
                                 id: kindLbl
                                 anchors.centerIn: parent
                                 text: issueCard.modelData.kind === "spell" ? qsTr("Spelling") : qsTr("Grammar")
-                                color: "black"
-                                font.pixelSize: 10
+                                color: issueCard.modelData.kind === "spell" ? theme.dangerForeground : theme.warningForeground
+                                font.pixelSize: 11
                                 font.bold: true
                             }
                         }

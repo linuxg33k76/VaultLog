@@ -35,6 +35,13 @@ QColor blendColors(const QColor &a, const QColor &b, double t) {
         a.blueF() * u + b.blueF() * t);
 }
 
+QString contrastTextFor(const QString &bgHex) {
+    const QColor c(bgHex);
+    auto linear = [](double v) { return v <= .04045 ? v / 12.92 : std::pow((v + .055) / 1.055, 2.4); };
+    const double luminance = .2126 * linear(c.redF()) + .7152 * linear(c.greenF()) + .0722 * linear(c.blueF());
+    return luminance > .179 ? QStringLiteral("black") : QStringLiteral("white");
+}
+
 bool colorsEqual(const ThemeColors &a, const ThemeColors &b) {
     return a.isDark == b.isDark &&
            a.accent == b.accent &&
@@ -193,6 +200,29 @@ QString Theme::pageSurface() const {
     return isPaperMode() ? QStringLiteral("#e5d8bc") : m_colors.surface;
 }
 
+QString Theme::pageCardBg() const {
+    return isPaperMode() ? QStringLiteral("#faf4e8") : m_colors.surfaceElevated;
+}
+
+QString Theme::pageCardBorder() const {
+    return isPaperMode() ? QStringLiteral("#c7b796") : pageBorder();
+}
+
+QString Theme::pageSelectedText() const {
+    return isPaperMode() ? QStringLiteral("#f5efe0") : accentForeground();
+}
+
+QString Theme::warningBg() const {
+    if (isPaperMode())
+        return QStringLiteral("#f3e1c2");
+    const QColor w(m_colors.orange);
+    return QColor(w.red(), w.green(), w.blue(), 42).name(QColor::HexArgb);
+}
+
+QString Theme::dangerHover() const {
+    return QColor(m_colors.red).darker(m_colors.isDark ? 118 : 112).name();
+}
+
 QString Theme::pageInk() const {
     return isPaperMode() ? QStringLiteral("#2b2117") : m_colors.foreground;
 }
@@ -341,26 +371,31 @@ ThemeColors Theme::presetColors(const QString &preset) {
                 "#7d5b28", "#23364d", "#ff5e57", "#ffa63b", "#ffe055", "#42f59e"};
     }
     if (preset == "dayone-light") {
-        return {false, "#2b82d9", "#ffffff", "#f4f6f9", "#f9fafc", "#eaeff5", "#1c222b", "#647082", "#dde3ec",
-                "#8c6223", "#d4e6fa", "#d84a3e", "#d9822b", "#c9971c", "#2d9d5f"};
+        return {false, "#1a69bd", "#ffffff", "#f4f6f9", "#f9fafc", "#eaeff5", "#1c222b", "#525e6f", "#dde3ec",
+                "#8c6223", "#d4e6fa", "#c0392b", "#a0550c", "#c9971c", "#1b7a46"};
     }
     if (preset == "sepia") {
-        return {false, "#b4632c", "#f7f1e3", "#ede3ce", "#fcf8ee", "#e5d7be", "#3b2f24", "#7b6855", "#dfd0b6",
-                "#8c5219", "#dfd0b6", "#b84333", "#c46d24", "#b88a1e", "#5b8244"};
+        return {false, "#8f491e", "#f7f1e3", "#ede3ce", "#fcf8ee", "#e5d7be", "#3b2f24", "#5c4c3d", "#dfd0b6",
+                "#8c5219", "#dfd0b6", "#a63325", "#8f4c10", "#b88a1e", "#3b6129"};
     }
     if (preset == "nord") {
-        return {true, "#88c0d0", "#2e3440", "#242933", "#3b4252", "#434c5e", "#eceff4", "#9aa5b8", "#4c566a",
-                "#7d5b28", "#434c5e", "#bf616a", "#d08770", "#ebcb8b", "#a3be8c"};
+        return {true, "#93cad9", "#2e3440", "#242933", "#3b4252", "#434c5e", "#eceff4", "#b4bfd1", "#4c566a",
+                "#7d5b28", "#434c5e", "#e08189", "#dca089", "#ebcb8b", "#a3be8c"};
     }
     return {};
 }
 
-// Black or white, whichever reads on the accent (WCAG relative luminance).
+// Black or white, whichever reads on the color (WCAG relative luminance).
 QString Theme::accentForeground() const {
-    const QColor c(m_colors.accent);
-    auto linear = [](double v) { return v <= .04045 ? v / 12.92 : std::pow((v + .055) / 1.055, 2.4); };
-    const double luminance = .2126 * linear(c.redF()) + .7152 * linear(c.greenF()) + .0722 * linear(c.blueF());
-    return luminance > .179 ? "black" : "white";
+    return contrastTextFor(m_colors.accent);
+}
+
+QString Theme::dangerForeground() const {
+    return contrastTextFor(m_colors.red);
+}
+
+QString Theme::warningForeground() const {
+    return contrastTextFor(m_colors.orange);
 }
 
 void Theme::reload() {

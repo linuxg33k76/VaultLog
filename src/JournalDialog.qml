@@ -160,7 +160,7 @@ Dialog {
                           : qsTr("%1 icons").arg(dialog.filteredEmojis.length)
                     font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
                     color: theme.muted
-                    font.pixelSize: 10
+                    font.pixelSize: 11
                 }
             }
 

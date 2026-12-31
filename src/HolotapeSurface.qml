@@ -4,8 +4,8 @@ import QtQuick
 // with matte olive-gunmetal casing, molded grip ribs, slotted screws, and amber label stripe.
 Item {
     id: root
-    property color baseColor: "#1c2220"
-    property color edgeColor: "#44534d"
+    property color baseColor: theme.holotapeBase
+    property color edgeColor: theme.holotapeEdge
     property color labelColor: theme.accent
     property real cornerRadius: 8
     property bool showLabelStripe: false
@@ -109,7 +109,7 @@ Item {
                 radius: 4
                 x: modelData.lx ? 6 : parent.width - 14
                 y: modelData.ty ? 6 : parent.height - 14
-                color: "#2b3330"
+                color: theme.holotapeScrew
                 border.width: 1
                 border.color: Qt.rgba(0, 0, 0, 0.7)
 

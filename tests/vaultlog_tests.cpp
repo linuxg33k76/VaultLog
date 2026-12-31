@@ -192,7 +192,33 @@ private slots:
 
         omarchy.setPreset("dayone-light");
         QCOMPARE(omarchy.isDark(), false);
-        QCOMPARE(omarchy.accent(), QString("#2b82d9"));
+        QCOMPARE(omarchy.accent(), QString("#1a69bd"));
+    }
+
+    void themePresetsMeetWcagAA()
+    {
+        auto relLum = [](const QString &hex) {
+            const QColor c(hex);
+            auto lin = [](double v) { return v <= 0.04045 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4); };
+            return 0.2126 * lin(c.redF()) + 0.7152 * lin(c.greenF()) + 0.0722 * lin(c.blueF());
+        };
+        auto ratio = [&](const QString &a, const QString &b) {
+            const double l1 = relLum(a), l2 = relLum(b);
+            return (std::max(l1, l2) + 0.05) / (std::min(l1, l2) + 0.05);
+        };
+
+        Theme t;
+        for (const QString &preset : t.availablePresets()) {
+            if (preset == "omarchy")
+                continue;
+            t.setPreset(preset);
+            QVERIFY2(ratio(t.foreground(), t.background()) >= 4.5, qPrintable(preset + " fg/bg"));
+            QVERIFY2(ratio(t.muted(), t.surfaceElevated()) >= 4.5, qPrintable(preset + " muted/elev"));
+            QVERIFY2(ratio(t.accent(), t.background()) >= 4.5, qPrintable(preset + " acc/bg"));
+            QVERIFY2(ratio(t.accentForeground(), t.accent()) >= 4.5, qPrintable(preset + " onAcc/acc"));
+            QVERIFY2(ratio(t.dangerForeground(), t.danger()) >= 4.5, qPrintable(preset + " onDanger/danger"));
+            QVERIFY2(ratio(t.warningForeground(), t.warning()) >= 4.5, qPrintable(preset + " onWarn/warn"));
+        }
     }
 
     void themeReadsOmarchyFullKeysAndFieldFolioModes()

@@ -57,17 +57,43 @@ class Theme : public QObject {
     Q_PROPERTY(QString brassHighlight READ brassHighlight NOTIFY changed)
     Q_PROPERTY(QString brassShadow READ brassShadow NOTIFY changed)
     Q_PROPERTY(QString warning READ warning NOTIFY changed)
+    Q_PROPERTY(QString warningForeground READ warningForeground NOTIFY changed)
+    Q_PROPERTY(QString warningBg READ warningBg NOTIFY changed)
     Q_PROPERTY(QString danger READ danger NOTIFY changed)
+    Q_PROPERTY(QString dangerHover READ dangerHover NOTIFY changed)
+    Q_PROPERTY(QString dangerForeground READ dangerForeground NOTIFY changed)
     Q_PROPERTY(QString success READ success NOTIFY changed)
 
     Q_PROPERTY(QString pageBg READ pageBg NOTIFY changed)
     Q_PROPERTY(QString pageSurface READ pageSurface NOTIFY changed)
+    Q_PROPERTY(QString pageCardBg READ pageCardBg NOTIFY changed)
+    Q_PROPERTY(QString pageCardBorder READ pageCardBorder NOTIFY changed)
+    Q_PROPERTY(QString pageSelectedText READ pageSelectedText NOTIFY changed)
     Q_PROPERTY(QString pageInk READ pageInk NOTIFY changed)
     Q_PROPERTY(QString pageMuted READ pageMuted NOTIFY changed)
     Q_PROPERTY(QString pageBorder READ pageBorder NOTIFY changed)
     Q_PROPERTY(QString pageRule READ pageRule NOTIFY changed)
     Q_PROPERTY(QString pageMarginRule READ pageMarginRule NOTIFY changed)
     Q_PROPERTY(QString pageAccent READ pageAccent NOTIFY changed)
+
+    Q_PROPERTY(QString mapBackground READ mapBackground CONSTANT)
+    Q_PROPERTY(QString badgeRing READ badgeRing CONSTANT)
+    Q_PROPERTY(QString holotapeBase READ holotapeBase CONSTANT)
+    Q_PROPERTY(QString holotapeEdge READ holotapeEdge CONSTANT)
+    Q_PROPERTY(QString holotapeScrew READ holotapeScrew CONSTANT)
+    Q_PROPERTY(QString spineShadow READ spineShadow CONSTANT)
+    Q_PROPERTY(QString spineBand READ spineBand CONSTANT)
+    Q_PROPERTY(QString spineReel READ spineReel CONSTANT)
+    Q_PROPERTY(QString spineReelCore READ spineReelCore CONSTANT)
+
+    // 4px-grid spacing & motion tokens
+    Q_PROPERTY(int spaceXs READ spaceXs CONSTANT)
+    Q_PROPERTY(int spaceSm READ spaceSm CONSTANT)
+    Q_PROPERTY(int spaceMd READ spaceMd CONSTANT)
+    Q_PROPERTY(int spaceLg READ spaceLg CONSTANT)
+    Q_PROPERTY(int spaceXl READ spaceXl CONSTANT)
+    Q_PROPERTY(int motionFast READ motionFast CONSTANT)
+    Q_PROPERTY(int motionPanel READ motionPanel CONSTANT)
 
     Q_PROPERTY(QString uiFontFamily READ uiFontFamily NOTIFY changed)
     Q_PROPERTY(QString editorFontFamily READ editorFontFamily NOTIFY changed)
@@ -114,17 +140,42 @@ public:
     QString brassHighlight() const { return QStringLiteral("#e5c583"); }
     QString brassShadow() const { return QStringLiteral("#5c431c"); }
     QString warning() const { return m_colors.orange; }
+    QString warningForeground() const;
+    QString warningBg() const;
     QString danger() const { return m_colors.red; }
+    QString dangerHover() const;
+    QString dangerForeground() const;
     QString success() const { return m_colors.green; }
 
     QString pageBg() const;
     QString pageSurface() const;
+    QString pageCardBg() const;
+    QString pageCardBorder() const;
+    QString pageSelectedText() const;
     QString pageInk() const;
     QString pageMuted() const;
     QString pageBorder() const;
     QString pageRule() const;
     QString pageMarginRule() const;
     QString pageAccent() const;
+
+    QString mapBackground() const { return QStringLiteral("#151821"); }
+    QString badgeRing() const { return QStringLiteral("#ffffff"); }
+    QString holotapeBase() const { return QStringLiteral("#1c2220"); }
+    QString holotapeEdge() const { return QStringLiteral("#44534d"); }
+    QString holotapeScrew() const { return QStringLiteral("#2b3330"); }
+    QString spineShadow() const { return QStringLiteral("#0b0f0e"); }
+    QString spineBand() const { return QStringLiteral("#2a1f16"); }
+    QString spineReel() const { return QStringLiteral("#1b2321"); }
+    QString spineReelCore() const { return QStringLiteral("#0a0d0c"); }
+
+    int spaceXs() const { return 4; }
+    int spaceSm() const { return 8; }
+    int spaceMd() const { return 12; }
+    int spaceLg() const { return 16; }
+    int spaceXl() const { return 24; }
+    int motionFast() const { return 150; }
+    int motionPanel() const { return 250; }
 
     QString uiFontFamily() const { return QStringLiteral("JetBrainsMono Nerd Font"); }
     QString editorFontFamily() const;

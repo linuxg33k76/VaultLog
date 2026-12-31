@@ -12,6 +12,14 @@ Item {
 
     readonly property var entry: modelData || ({})
     implicitHeight: Math.max(84, contentRow.implicitHeight + 22)
+    activeFocusOnTab: true
+    Accessible.role: Accessible.ListItem
+    Accessible.name: (entry.title || qsTr("Untitled Entry"))
+                     + (entry.dayNumber ? (", " + entry.dayNumber + " " + (entry.dayShort || "")) : "")
+                     + (entry.journal ? (", " + entry.journal) : "")
+                     + (entry.isSyncConflict ? (", " + qsTr("Sync conflict")) : "")
+    Keys.onReturnPressed: root.clicked()
+    Keys.onSpacePressed: root.clicked()
 
     Rectangle {
         anchors.fill: parent
@@ -23,8 +31,8 @@ Item {
         color: selected
                ? (theme.isPaperMode ? Qt.darker(theme.pageBg, 1.08) : theme.surfaceElevated)
                : (hoverHandler.hovered ? theme.pageSurface : "transparent")
-        border.width: selected ? 1 : (hoverHandler.hovered && theme.leatherEnabled ? 1 : 0)
-        border.color: selected
+        border.width: root.activeFocus ? 2 : (selected ? 1 : (hoverHandler.hovered && theme.leatherEnabled ? 1 : 0))
+        border.color: (selected || root.activeFocus)
                       ? theme.pageAccent
                       : (hoverHandler.hovered ? theme.pageBorder : "transparent")
 
@@ -88,7 +96,7 @@ Item {
                         font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
                         font.letterSpacing: theme.leatherEnabled ? 0.5 : 0
                         color: selected ? theme.accentForeground : theme.pageMuted
-                        font.pixelSize: 9
+                        font.pixelSize: 10
                         font.bold: true
                     }
                 }
@@ -116,8 +124,8 @@ Item {
 
                     Rectangle {
                         visible: !!root.entry.isSyncConflict
-                        implicitWidth: conflictPillLbl.implicitWidth + 8
-                        implicitHeight: 15
+                        implicitWidth: conflictPillLbl.implicitWidth + 10
+                        implicitHeight: 18
                         radius: 3
                         color: theme.warning
 
@@ -127,8 +135,8 @@ Item {
                             text: qsTr("CONFLICT")
                             font.family: theme.uiFontFamily
                             font.letterSpacing: 0.4
-                            color: "#1a140d"
-                            font.pixelSize: 8
+                            color: theme.warningForeground
+                            font.pixelSize: 10
                             font.bold: true
                         }
                     }
@@ -160,14 +168,14 @@ Item {
                         text: root.entry.timeText || ""
                         font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
                         color: theme.pageMuted
-                        font.pixelSize: 10
+                        font.pixelSize: 11
                     }
 
                     Text {
                         text: "• " + (root.entry.journal || "")
                         font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
                         color: theme.pageAccent
-                        font.pixelSize: 10
+                        font.pixelSize: 11
                         visible: backend.activeJournal === "" && (root.entry.journal || "") !== ""
                     }
 
@@ -181,7 +189,7 @@ Item {
                         }
                         font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
                         color: theme.pageMuted
-                        font.pixelSize: 10
+                        font.pixelSize: 11
                         elide: Text.ElideRight
                         visible: text !== ""
                     }
@@ -194,9 +202,9 @@ Item {
                 Layout.preferredHeight: 48
                 Layout.alignment: Qt.AlignVCenter
                 radius: theme.leatherEnabled ? 2 : Math.max(theme.radius, 8)
-                color: theme.isPaperMode ? "#faf4e8" : theme.surfaceElevated
+                color: theme.pageCardBg
                 border.width: theme.leatherEnabled ? 2 : 0
-                border.color: theme.isPaperMode ? "#c7b796" : theme.pageBorder
+                border.color: theme.pageCardBorder
                 rotation: theme.leatherEnabled ? 1.2 : 0
                 clip: true
                 visible: !!(root.entry.thumbnailUrl)

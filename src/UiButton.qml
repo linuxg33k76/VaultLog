@@ -36,12 +36,14 @@ Button {
 
     background: Rectangle {
         radius: theme.leatherEnabled ? 4 : Math.max(theme.radius, 8)
-        border.width: control.flat ? (theme.leatherEnabled && control.hovered && control.enabled ? 1 : 0) : 1
-        border.color: control.highlighted
-                      ? (theme.leatherEnabled ? theme.brassHighlight : "transparent")
-                      : (control.hovered && control.enabled
-                         ? theme.accent
-                         : (theme.leatherEnabled ? theme.leatherEdge : theme.border))
+        border.width: control.activeFocus ? 2 : (control.flat ? (theme.leatherEnabled && control.hovered && control.enabled ? 1 : 0) : 1)
+        border.color: control.activeFocus
+                      ? theme.accent
+                      : (control.highlighted
+                         ? (theme.leatherEnabled ? theme.brassHighlight : "transparent")
+                         : (control.hovered && control.enabled
+                            ? theme.accent
+                            : (theme.leatherEnabled ? theme.leatherEdge : theme.border)))
         color: {
             if (!control.enabled)
                 return control.flat ? "transparent" : theme.surfaceElevated;

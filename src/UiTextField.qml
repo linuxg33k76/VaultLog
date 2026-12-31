@@ -21,7 +21,7 @@ TextField {
                           ? "transparent"
                           : (control.pageSurfaceStyle ? theme.pageMuted : theme.muted)
     selectionColor: control.pageSurfaceStyle ? theme.pageAccent : theme.accent
-    selectedTextColor: control.pageSurfaceStyle && theme.isPaperMode ? "#f5efe0" : theme.accentForeground
+    selectedTextColor: control.pageSurfaceStyle ? theme.pageSelectedText : theme.accentForeground
     verticalAlignment: TextInput.AlignVCenter
     selectByMouse: true
 

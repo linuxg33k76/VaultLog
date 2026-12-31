@@ -124,7 +124,7 @@ Dialog {
                 Layout.fillWidth: true
                 visible: dialog.errorText !== ""
                 text: dialog.errorText
-                color: "#e06c75"
+                color: theme.danger
                 font.pixelSize: 11
                 wrapMode: Text.Wrap
             }

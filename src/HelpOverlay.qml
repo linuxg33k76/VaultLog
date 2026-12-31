@@ -80,8 +80,8 @@ Rectangle {
                         spacing: 12
 
                         Rectangle {
-                            Layout.preferredWidth: 102
-                            Layout.preferredHeight: 22
+                            Layout.preferredWidth: 108
+                            Layout.preferredHeight: 24
                             radius: Math.max(theme.radius, 6)
                             color: theme.surfaceElevated
                             border.color: theme.border

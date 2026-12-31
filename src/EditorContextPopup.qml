@@ -59,7 +59,7 @@ Popup {
                       ? qsTr("SPELLING: \"%1\"").arg(popup.issue.word || "")
                       : qsTr("GRAMMAR")
                 color: popup.issue && popup.issue.kind === "spell" ? theme.danger : theme.warning
-                font.pixelSize: 10
+                font.pixelSize: 11
                 font.family: theme.leatherEnabled ? theme.uiFontFamily : ""
                 font.bold: true
                 elide: Text.ElideRight
@@ -149,12 +149,14 @@ Popup {
 
                 Rectangle {
                     Layout.fillWidth: true
-                    height: 23
+                    height: 26
                     visible: !!(popup.issue && popup.issue.kind === "spell")
                     radius: Math.max(theme.radius, 6)
                     color: dictHover.hovered ? theme.surfaceElevated : "transparent"
                     border.color: theme.border
                     border.width: 1
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("Add to dictionary")
 
                     Text {
                         anchors.centerIn: parent
@@ -174,11 +176,13 @@ Popup {
 
                 Rectangle {
                     Layout.fillWidth: true
-                    height: 23
+                    height: 26
                     radius: Math.max(theme.radius, 6)
                     color: ignHover.hovered ? theme.surfaceElevated : "transparent"
                     border.color: theme.border
                     border.width: 1
+                    Accessible.role: Accessible.Button
+                    Accessible.name: popup.issue && popup.issue.kind === "grammar" ? qsTr("Ignore Rule") : qsTr("Ignore Once")
 
                     Text {
                         anchors.centerIn: parent
@@ -230,10 +234,12 @@ Popup {
                 ]
                 delegate: Rectangle {
                     required property var modelData
-                    Layout.preferredWidth: 28
-                    Layout.preferredHeight: 25
+                    Layout.preferredWidth: 30
+                    Layout.preferredHeight: 28
                     radius: theme.leatherEnabled ? 4 : Math.max(theme.radius, 6)
                     color: iconHover.hovered ? theme.accent : theme.surfaceElevated
+                    Accessible.role: Accessible.Button
+                    Accessible.name: modelData.tip
 
                     Text {
                         anchors.centerIn: parent
@@ -278,10 +284,12 @@ Popup {
                 delegate: Rectangle {
                     required property var modelData
                     Layout.fillWidth: true
-                    height: 23
+                    height: 26
                     radius: theme.leatherEnabled ? 4 : Math.max(theme.radius, 6)
                     color: (modelData.active && clipHover.hovered) ? theme.surfaceElevated : "transparent"
                     opacity: modelData.active ? 1.0 : 0.4
+                    Accessible.role: Accessible.Button
+                    Accessible.name: modelData.label
 
                     Text {
                         anchors.centerIn: parent
